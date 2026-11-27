@@ -112,3 +112,14 @@ Banco local igual ao da produção (102 migrations), com a Área do cliente da S
 3. **Site:**
    - subir de volta, da versão `6204752`, `index.html`, `app.js`, `barberium-client-v12.24.js` e `deploy/arquivos-do-site.txt`;
    - apagar a pasta `cliente/`.
+
+## Validação (26/11)
+
+| O quê | Resultado |
+| --- | --- |
+| Pacote `pacote-etapa7h1.zip` | A main (`e78067f`) ficou idêntica à branch da etapa. O pacote foi subido de novo às 19:30Z (`c1b4127`), sem mudança |
+| Publicar no teste e Publicar em produção | O site real está na versão `e78067f` |
+| Banco real e banco de teste (só leitura) | 103 migrations; a última é `20261027100000 catalogo_diz_manutencao`. `barberium_get_catalog` idêntica nos dois e à do banco reconstruído com a migration, inclusive nas permissões |
+| Site real e site de teste | 44 arquivos idênticos aos montados a partir da main. O `versao.json` só muda no formato da hora |
+| Navegador, sem login | Painel, Área da Equipe e site do cliente abrem sem erro de JavaScript. O site real mostra a tela de manutenção; o de teste lista os 11 serviços da Scalabrini de teste |
+| Envio de outro projeto | Entre 10/11 e 26/11, arquivos de outro projeto entraram na main por engano (`7b0d66e`) e saíram com `pacote-remover-lunivo-v61.zip` (`49e4791`). A main voltou a ser idêntica à de `c1b4127`. Nada disso mudou o site ou o banco |

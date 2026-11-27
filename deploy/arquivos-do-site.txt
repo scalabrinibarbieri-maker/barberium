@@ -15,14 +15,15 @@ sw.js
 barberium.svg
 app.js
 push.js
-membership.js
 cliente/marca.js
 cliente/capa.js
 cliente/abertura.css
+cliente/servicos.js
+cliente/servicos.css
+cliente/profissionais.js
+cliente/profissionais.css
+cliente/planos.js
 client-profile-v12.32.js
-professional-motion-v12.35.js
-service-cta-v12.38.js
-service-cta-v12.37.js   # sem uso
 barber-commissions-v12.30.js   # sem uso (cópia antiga; sai na etapa 9)
 
 # Comum às duas áreas

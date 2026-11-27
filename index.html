@@ -45,6 +45,8 @@
   <link rel="stylesheet" href="./membership.css?v=11.2">
   <link rel="stylesheet" href="./desktop-v12.15.css?v=12.15">
   <link rel="stylesheet" href="./cliente/abertura.css?v=1">
+  <link rel="stylesheet" href="./cliente/servicos.css?v=1">
+  <link rel="stylesheet" href="./cliente/profissionais.css?v=1">
   <title>Scalabrini Barbiere • Bragança Paulista</title>
 </head>
 <body>
@@ -137,13 +139,19 @@
     </nav>
   </div>
   <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true"><div class="modal" id="modalBox" role="dialog" aria-modal="true"></div></div>
+  <!-- Barra "Seu atendimento · Continuar" da escolha do serviço (cliente/servicos.js) -->
+  <div class="v1237-service-cta" aria-hidden="true">
+    <div class="v1237-service-summary">
+      <small>Seu atendimento</small>
+      <strong data-v1237-name></strong>
+      <span data-v1237-total></span>
+    </div>
+    <button class="v1237-service-go" type="button">Continuar →</button>
+  </div>
   <div class="toast" id="toast" role="status"></div>
   <script type="module" src="./shared/tenant.js?v=1"></script>
   <script type="module" src="./app.js?v=12.48"></script>
-  <script src="./membership.js?v=11.2" defer></script>
   <script src="./client-profile-v12.32.js?v=12.48" defer></script>
-  <script src="./professional-motion-v12.35.js?v=12.35" defer></script>
-  <script src="./service-cta-v12.38.js?v=12.38" defer></script>
   <script src="./shared/atualizacao.js?v=1" defer></script>
 </body>
 </html>
