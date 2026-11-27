@@ -132,3 +132,15 @@ Banco local igual ao da produção (103 migrations e os dados fictícios), com a
 3. **Site:**
    - subir de volta, da versão `c1b4127`, `index.html`, `app.js`, `equipe/settings.js`, `service-cta-v12.38.js` e `deploy/arquivos-do-site.txt`;
    - apagar `cliente/servicos.js` e `cliente/servicos.css`.
+
+## Validação (27/11)
+
+A parte 2 subiu junto com a parte 3, no `pacote-etapa7h3.zip` (decisão do dono). A validação é a mesma das duas; ver também `docs/ETAPA-7H-parte3-animacoes-e-planos.md`.
+
+| O quê | Resultado |
+| --- | --- |
+| Pacote `pacote-etapa7h3.zip` | A main (`6b5d2d8`) ficou idêntica à branch da etapa |
+| Publicar no teste e Publicar em produção | Os dois sites estão na versão `6b5d2d8` |
+| Banco real e banco de teste (só leitura) | 105 migrations; `20261126100000 nome_ao_selecionar` aplicada pelo pipeline nos dois. As três funções (catálogo, lista de Ajustes → Serviços e salvar serviço) estão idênticas às do banco reconstruído, inclusive nas permissões, e só existe a versão nova da função de salvar. Os 11 serviços da Scalabrini têm os nomes ao selecionar esperados (9 preenchidos) |
+| Site real e site de teste | 45 arquivos idênticos aos montados a partir da main. O `versao.json` só muda no formato da hora. `service-cta-v12.38.js` não existe mais |
+| Navegador, sem login | O site real mostra a tela de manutenção. No de teste, os 11 serviços aparecem; tocar em "Corte" mostra "Taglio" por um instante e a barra "Corte"; "Continuar →" leva aos profissionais. Área da Equipe e painel abrem. Sem erro de JavaScript |

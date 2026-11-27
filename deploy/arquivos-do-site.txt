@@ -23,7 +23,7 @@ cliente/servicos.css
 cliente/profissionais.js
 cliente/profissionais.css
 cliente/planos.js
-client-profile-v12.32.js
+cliente/acesso.js
 barber-commissions-v12.30.js   # sem uso (cópia antiga; sai na etapa 9)
 
 # Comum às duas áreas
@@ -70,6 +70,7 @@ equipe/horarios-livres.js
 equipe/saldos.js
 equipe/convite.js
 equipe/convite-barbeiros.js
+equipe/acesso-do-cliente.js
 
 # Painel do dono do SaaS
 painel/index.html

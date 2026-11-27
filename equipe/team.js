@@ -2,6 +2,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from '../shared/config.js?v=1';
 import { criarCliente, lerSessao, salvarSessao, limparSessao } from '../shared/api.js?v=1';
 import { tenantPronto } from '../shared/tenant.js?v=1';
 import { abrirConviteDoBarbeiro } from './convite-barbeiros.js?v=1';
+import { abrirAcessoDoCliente } from './acesso-do-cliente.js?v=1';
 import { notaDeEngano, podeCancelarAgora, abrirCancelamento, cancelarComoBarbeiro, abrirCancelamentoConcluido } from './status-do-atendimento.js?v=1';
 import { estadoDaComanda, extrasValidos, precoDosExtras, sanearExtras, caixaServicosHtml, passageiroHtml, desenharExtras, ligarExtras, ligarPassageiro } from './comanda.js?v=1';
 import { ligarContratos, mostrarPlanos, abrirAjusteDoCliente } from './contratos.js?v=1';
@@ -380,11 +381,11 @@ function renderClientDetail(d){
       <div class="detail-box"><small>Última visita</small><strong>${s.last_visit?dateTimeBR(s.last_visit):'—'}</strong></div>
       <div class="detail-box"><small>Próximo horário</small><strong>${s.next_visit?dateTimeBR(s.next_visit):'—'}</strong></div>
     </div>
-    <div class="action-row">${d.phone?`<a class="soft-btn" href="https://wa.me/${String(d.phone).replace(/\D/g,'')}" target="_blank" rel="noopener">Abrir WhatsApp</a>`:''}<button id="editClientButton" class="soft-btn" type="button">Editar cliente</button><button id="assignMembershipButton" class="gold-btn" type="button">+ Assinatura/Pacote</button></div>
+    <div class="action-row">${d.phone?`<a class="soft-btn" href="https://wa.me/${String(d.phone).replace(/\D/g,'')}" target="_blank" rel="noopener">Abrir WhatsApp</a>`:''}<button id="clientAccessButton" class="soft-btn" type="button">Enviar acesso ao site</button><button id="editClientButton" class="soft-btn" type="button">Editar cliente</button><button id="assignMembershipButton" class="gold-btn" type="button">+ Assinatura/Pacote</button></div>
     <h3 class="section-mini-title">Assinaturas e pacotes</h3><div id="clientMemberships"><div class="loading">Carregando planos…</div></div>
     <h3 class="section-mini-title">Por unidade</h3><div class="unit-breakdown">${units}</div>
     <h3 class="section-mini-title">Histórico de atendimentos</h3><div class="customer-history">${history}</div>`;
-  window.__currentClientId=d.id;$('#editClientButton').onclick=()=>openEditClient(d);$('#assignMembershipButton').onclick=()=>openAssignMembership(d.id);loadClientMemberships(d.id);
+  window.__currentClientId=d.id;$('#clientAccessButton').onclick=()=>abrirAcessoDoCliente(d,{openModal,toast,rpc});$('#editClientButton').onclick=()=>openEditClient(d);$('#assignMembershipButton').onclick=()=>openAssignMembership(d.id);loadClientMemberships(d.id);
 }
 function openEditClient(d){
   const units=[`<option value="">Automática</option>`,...(catalog.units||[]).map(u=>`<option value="${u.id}" ${u.id===d.preferred_unit_id?'selected':''}>${esc(u.name)}</option>`)].join('');

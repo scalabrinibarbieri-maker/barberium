@@ -121,3 +121,13 @@ Banco local igual ao da produção (104 migrations e os dados fictícios), com a
 3. **Site:**
    - subir de volta, da versão `172bf3b`, `index.html`, `app.js`, `membership.js`, `professional-motion-v12.35.js` e `deploy/arquivos-do-site.txt`;
    - apagar `cliente/profissionais.js`, `cliente/profissionais.css` e `cliente/planos.js`.
+
+## Validação (27/11)
+
+| O quê | Resultado |
+| --- | --- |
+| Pacote `pacote-etapa7h3.zip` (partes 2 e 3) | A main (`6b5d2d8`) ficou idêntica à branch da etapa |
+| Publicar no teste e Publicar em produção | Os dois sites estão na versão `6b5d2d8` |
+| Banco real e banco de teste (só leitura) | 105 migrations; `20261126200000 adicional_mantem_o_preco` aplicada pelo pipeline nos dois, junto com a da parte 2. A função de salvar serviço está idêntica à do banco reconstruído, inclusive nas permissões. Na produção, os preços dos adicionais não mudaram: a Sobrancelha continua R$ 15 nos 7 serviços da Scalabrini |
+| Site real e site de teste | 45 arquivos idênticos aos montados a partir da main. O `versao.json` só muda no formato da hora. `membership.js` e `professional-motion-v12.35.js` não existem mais (o endereço devolve a página inicial) |
+| Navegador, sem login | No site de teste, os cartões dos profissionais entram com a animação e o perfil mostra "Meus planos" uma vez. Os remendos antigos não são pedidos. O site real mostra a tela de manutenção. Área da Equipe e painel abrem. Sem erro de JavaScript |
