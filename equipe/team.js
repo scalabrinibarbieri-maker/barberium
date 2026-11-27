@@ -3,6 +3,9 @@ import { criarCliente, lerSessao, salvarSessao, limparSessao } from '../shared/a
 import { tenantPronto } from '../shared/tenant.js?v=1';
 import { abrirConviteDoBarbeiro } from './convite-barbeiros.js?v=1';
 import { abrirAcessoDoCliente } from './acesso-do-cliente.js?v=1';
+import { ligarRegistro } from '../shared/erros.js?v=1';
+// Etapa 8: erros inesperados da Área da Equipe vão para o registro de erros (shared/erros.js).
+ligarRegistro({ area: 'equipe' });
 import { notaDeEngano, podeCancelarAgora, abrirCancelamento, cancelarComoBarbeiro, abrirCancelamentoConcluido } from './status-do-atendimento.js?v=1';
 import { estadoDaComanda, extrasValidos, precoDosExtras, sanearExtras, caixaServicosHtml, passageiroHtml, desenharExtras, ligarExtras, ligarPassageiro } from './comanda.js?v=1';
 import { ligarContratos, mostrarPlanos, abrirAjusteDoCliente } from './contratos.js?v=1';
@@ -51,7 +54,10 @@ function clearAuth(){limparSessao()}
 function isManager(){return ['owner','admin'].includes(member?.role)}
 function can(key){return isManager()||member?.permissions?.[key]===true}
 function toast(msg,ms=2600){const e=$('#toast');e.textContent=msg;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),ms)}
-function friendlyError(e){const m=String(e?.message||e);if(/Horário ocupado|already|exclusion/i.test(m))return'Esse horário já está ocupado.';if(/bloquead/i.test(m))return'Esse período está bloqueado.';return m}
+function friendlyError(e){const m=String(e?.message||e);if(/Horário ocupado|already|exclusion/i.test(m))return'Esse horário já está ocupado.';if(/bloquead/i.test(m))return'Esse período está bloqueado.';
+  // Etapa 8: defeito registrado (shared/erros.js) ganha aviso em português e o código do registro.
+  if(e?.codigoRegistro){const base=e.tipoRegistro==='prazo'?m:e.tipoRegistro==='rede'?'Sem conexão com a internet. Confira e tente de novo.':'Não foi possível concluir agora. Tente de novo em instantes.';return `${base} (código ${e.codigoRegistro})`}
+  return m}
 
 async function authFetch(path,opts={}){return api.requisicao(path,opts)}
 async function rpc(name,payload={}){return api.rpc(name,payload)}

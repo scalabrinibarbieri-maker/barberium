@@ -30,6 +30,7 @@ barber-commissions-v12.30.js   # sem uso (cópia antiga; sai na etapa 9)
 shared/atualizacao.js
 shared/config.js
 shared/api.js
+shared/erros.js
 shared/tenant.js
 
 # Imagens

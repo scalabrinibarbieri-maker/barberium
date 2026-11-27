@@ -6,6 +6,10 @@
 // barbearia vira um alerta; o dono do Barberium avisa o dono da barbearia pelo WhatsApp (sem
 // valor) e decide se cobra aquele profissional na próxima fatura.
 import { criarCliente, lerSessao, salvarSessao, limparSessao } from '../shared/api.js?v=1';
+import { ligarRegistro } from '../shared/erros.js?v=1';
+
+// Etapa 8: erros inesperados do painel também vão para o registro de erros.
+ligarRegistro({ area: 'painel' });
 
 const { requisicao, rpc } = criarCliente();
 const ACOES_ENDERECOS = 'https://github.com/scalabrinibarbieri-maker/barberium/actions/workflows/enderecos.yml';
@@ -71,7 +75,32 @@ async function entrarNoPainel() {
   }
   $('#painelLogin').classList.add('hidden');
   $('#painelApp').classList.remove('hidden');
-  await Promise.all([carregarAlertas(), carregarLista()]);
+  await Promise.all([carregarAlertas(), carregarLista(), carregarErros()]);
+}
+
+// Etapa 8: erros inesperados das páginas (barberium.error_log), um cartão por erro e página.
+const NOME_DA_AREA = { cliente: 'Site do cliente', equipe: 'Área da Equipe', painel: 'Painel' };
+const NOME_DO_TIPO = { js: 'erro na página', chamada: 'erro do banco', rede: 'sem internet', prazo: 'demorou demais' };
+async function carregarErros() {
+  const caixa = $('#painelErros');
+  try {
+    const erros = await rpc('barberium_platform_error_log', { p_dias: 7 });
+    const vezes = erros.reduce((t, e) => t + Number(e.vezes || 0), 0);
+    $('#painelErrosConta').textContent = `${erros.length} erro${erros.length === 1 ? '' : 's'} • ${vezes} vez${vezes === 1 ? '' : 'es'}`;
+    $('#painelErrosConta').classList.toggle('hidden', !erros.length);
+    caixa.innerHTML = erros.length ? erros.map((e) => `
+      <article class="painel-card">
+        <div class="painel-card-topo">
+          <h3>E-${esc(e.codigo)}</h3>
+          <span class="painel-status ${e.tipo === 'rede' ? '' : 'inativa'}">${esc(NOME_DO_TIPO[e.tipo] || e.tipo)}</span>
+        </div>
+        <p style="color:var(--text);font-size:12px">${esc(e.mensagem)}</p>
+        <p>${esc(NOME_DA_AREA[e.area] || e.area)}${e.barbershop_name ? ` • ${esc(e.barbershop_name)}` : ''} • ${esc(e.pagina || '/')}${e.chamada ? ` • ${esc(e.chamada)}` : ''}${e.status ? ` • ${e.status}` : ''}</p>
+        <p>${e.vezes} vez${e.vezes === 1 ? '' : 'es'} em ${String(e.dia || '').split('-').reverse().join('/')} • última às ${dataHoraBR(e.ultima)} • versão ${esc(e.versao || '?')} • ${esc(e.navegador || '')}</p>
+      </article>`).join('') : '<div class="empty">Nenhum erro nos últimos 7 dias.</div>';
+  } catch (e) {
+    caixa.innerHTML = `<div class="empty">${esc(e.message || 'Não foi possível carregar.')}</div>`;
+  }
 }
 
 async function carregarLista() {

@@ -7,6 +7,9 @@ import {mostrarBarra,esconderBarra,aoTocarServico} from './cliente/servicos.js?v
 import {aoDesenharProfissionais,esquecerProfissionais} from './cliente/profissionais.js?v=1';
 import {ligarPlanos,mostrarPlanos,mostrarBeneficio,beneficioEscolhido,reservarBeneficio} from './cliente/planos.js?v=1';
 import {abrirLinkDeAcesso,linkPedirAcesso} from './cliente/acesso.js?v=1';
+import {ligarRegistro,anotarFalha} from './shared/erros.js?v=1';
+// Etapa 8: erros inesperados desta página vão para o registro de erros (shared/erros.js).
+ligarRegistro({area:'cliente'});
 prepararCapa();
 // Etapa 6: barbearia, unidade e login do cliente vêm do endereço do site (shared/tenant.js).
 const TENANT=await tenantPronto;
@@ -44,17 +47,19 @@ const saveSession=s=>localStorage.setItem(SESSION_KEY,JSON.stringify(s));
 const clearSession=()=>localStorage.removeItem(SESSION_KEY);
 
 async function rpc(name,payload={}){
-  const r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`,{
+  const caminho=`/rest/v1/rpc/${name}`;
+  let r;
+  try{r=await fetch(`${SUPABASE_URL}${caminho}`,{
     method:'POST',
     headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':`Bearer ${SUPABASE_KEY}`},
     body:JSON.stringify(payload)
-  });
+  })}catch(e){throw anotarFalha(e,{caminho})}
   const text=await r.text();
   let data=null;
   try{data=text?JSON.parse(text):null}catch{data=text}
   if(!r.ok){
     const msg=data?.message||data?.hint||String(data||`HTTP ${r.status}`);
-    const err=new Error(msg); err.status=r.status; err.data=data; throw err;
+    const err=new Error(msg); err.status=r.status; err.data=data; throw anotarFalha(err,{caminho});
   }
   return data;
 }
@@ -118,7 +123,7 @@ function friendlyError(err){
   if(m.includes('RESCHEDULE_WINDOW_CLOSED'))return 'O prazo para reagendar este horário foi encerrado.';
   if(m.includes('INVALID_PHONE'))return 'Confira o número de WhatsApp.';
   if(m.includes('INVALID_TOKEN'))return 'Este aparelho perdeu o acesso ao seu perfil. Peça à barbearia um novo link de acesso pelo WhatsApp.';
-  return 'Não foi possível concluir agora. Tente novamente.';
+  return `Não foi possível concluir agora. Tente novamente.${err?.codigoRegistro?` (código ${err.codigoRegistro})`:''}`;
 }
 
 function currentProfile(){

@@ -106,3 +106,13 @@ Banco local igual ao da produção (105 migrations e os dados fictícios), com o
 3. **Repositório:**
    - apagar a migration `20261127100000_link_de_acesso_do_cliente.sql` e os testes `16_link_de_acesso.sql` e `acesso.spec.js`;
    - voltar a lista de `05_acesso_e_permissoes.sql`.
+
+## Validação (27/11)
+
+| O quê | Resultado |
+| --- | --- |
+| Pacote `pacote-etapa7h4.zip` | A main (`3255ae4`) ficou idêntica à branch da etapa |
+| Publicar no teste e Publicar em produção | Os dois sites estão na versão `3255ae4` |
+| Banco real e banco de teste (só leitura) | 106 migrations; `20261127100000 link_de_acesso_do_cliente` aplicada pelo pipeline nos dois. As duas funções estão idênticas às do banco reconstruído, inclusive nas permissões. A tabela de links está com RLS e sem privilégio direto para visitante ou usuário logado. Na produção, nenhum link ainda. No teste, o link que o teste no navegador gerou para o Cliente Teste 05 foi usado uma vez, como esperado |
+| Site real e site de teste | 46 arquivos idênticos aos montados a partir da main. O `versao.json` só muda no formato da hora. `client-profile-v12.32.js` não existe mais (o endereço devolve a página inicial) |
+| Navegador, sem login | No site de teste: o perfil sem login mostra "Já é cliente?" com "Pedir o link pelo WhatsApp" (conversa com a unidade, com o pedido escrito), e um código inventado mostra "já foi usado ou venceu" e sai do endereço. No site real, com um código no endereço, aparece só a tela de manutenção e o link não é usado. Área da Equipe e painel abrem. Nenhum remendo antigo é pedido. Sem erro de JavaScript |

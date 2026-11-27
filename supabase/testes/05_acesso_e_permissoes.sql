@@ -10,14 +10,14 @@ declare v_lista text; v_esperada text := concat_ws(', ',
   'barberium_customer_refresh_membership_states',
   'barberium_customer_request_membership_action', 'barberium_customer_reserve_membership_use', 'barberium_get_available_slots',
   'barberium_get_catalog', 'barberium_get_customer_portal', 'barberium_public_membership_plans', 'barberium_push_device',
-  'barberium_push_public_config', 'barberium_push_subscribe', 'barberium_request_membership', 'barberium_reschedule_appointment',
+  'barberium_push_public_config', 'barberium_push_subscribe', 'barberium_report_error', 'barberium_request_membership', 'barberium_reschedule_appointment',
   'barberium_resolve_tenant', 'barberium_update_customer_profile');
 begin
   select string_agg(p.proname, ', ' order by p.proname) into v_lista
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')
     and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
-  perform pg_temp.igual(v_lista, v_esperada, 'funções abertas a visitante sem login: as 20 do site do cliente (etapa 6: entra a do endereço, saem as 3 da equipe; 7h parte 4: entra a do link de acesso)');
+  perform pg_temp.igual(v_lista, v_esperada, 'funções abertas a visitante sem login: as 21 do site do cliente (etapa 6: entra a do endereço, saem as 3 da equipe; 7h parte 4: entra a do link de acesso; 8: entra a do registro de erros)');
   perform pg_temp.ok(not has_schema_privilege('anon', 'barberium', 'USAGE') and not has_schema_privilege('authenticated', 'barberium', 'USAGE'),
                      'o schema interno "barberium" é fechado para o site');
   perform pg_temp.igual((select count(*)::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace

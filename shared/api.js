@@ -16,6 +16,7 @@
 // x-barberium-barbearia, com a barbearia do endereço do site, de shared/tenant.js). Um login
 // que é da equipe de duas barbearias entra em cada uma pelo endereço dela.
 import { SUPABASE_URL, SUPABASE_KEY, CHAVE_SESSAO_EQUIPE } from './config.js?v=1';
+import { anotarFalha } from './erros.js?v=1';
 
 const PRAZO_PADRAO = 30_000;
 const PRAZO_ARQUIVOS = 120_000;
@@ -115,7 +116,16 @@ async function barbeariaDoEndereco(caminho) {
 // Cria as funções de chamada de um módulo. "transporte" é o fetch que o módulo usava antes
 // (alguns usam uma cópia do fetch guardada antes dos interceptadores, de propósito).
 export function criarCliente({ transporte = transportePadrao } = {}) {
+  // Etapa 8: a falha que for defeito (erro 500, sem internet, prazo...) vai para o registro de
+  // erros (shared/erros.js); o erro segue igual para quem chamou, com o código do registro.
   async function requisicao(caminho, opcoes = {}) {
+    try {
+      return await executar(caminho, opcoes);
+    } catch (erro) {
+      throw anotarFalha(erro, { caminho });
+    }
+  }
+  async function executar(caminho, opcoes) {
     const prazo = caminho.startsWith('/storage/') ? PRAZO_ARQUIVOS : PRAZO_PADRAO;
     const barbearia = await barbeariaDoEndereco(caminho);
     const sessao = lerSessao();
