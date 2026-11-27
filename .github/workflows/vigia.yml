@@ -1,0 +1,61 @@
+name: Vigia diário
+
+# Etapa 8 (27/11/2026). Todo dia de manhã, lê a produção em modo só leitura e confere:
+#   - erros novos das páginas (site do cliente, Área da Equipe e painel) nas últimas 24 horas;
+#   - tarefas agendadas do banco (pg_cron) que falharam.
+# Se houver algo, este workflow "falha" de propósito: o GitHub manda e-mail para quem enviou
+# este arquivo, com o link do resumo. Erros que já vinham acontecendo entram no resumo sem
+# disparar o e-mail de novo. Os detalhes ficam no painel do dono (barberium.pages.dev/painel/).
+# Segredo usado: SUPABASE_DB_URL (o mesmo do backup), sempre em modo somente leitura.
+
+on:
+  schedule:
+    - cron: '23 10 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vigia
+  cancel-in-progress: false
+
+jobs:
+  vigiar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Cliente do Postgres
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v psql > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client > /dev/null; }
+          psql --version
+
+      - name: Ler a produção (só leitura)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f supabase/vigia/vigia.sql ]; then
+            echo "Esta versão ainda não tem o vigia (supabase/vigia/vigia.sql); nada a conferir."
+            echo '{"erros": [], "tarefas": []}' > vigia.json
+            exit 0
+          fi
+          # shellcheck disable=SC1091
+          source supabase/pipeline/conexao.sh
+          url="$(url_producao)"
+          psql "$url" -X -q -At -v ON_ERROR_STOP=1 -c 'set default_transaction_read_only = on' \
+            -f supabase/vigia/vigia.sql > vigia.json
+
+      - name: Resumo (falha se houver erro novo ou tarefa com falha)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f supabase/vigia/resumo.py ]; then echo "Sem o resumo nesta versão."; exit 0; fi
+          python3 supabase/vigia/resumo.py vigia.json
