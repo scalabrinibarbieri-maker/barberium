@@ -75,8 +75,73 @@ async function entrarNoPainel() {
   }
   $('#painelLogin').classList.add('hidden');
   $('#painelApp').classList.remove('hidden');
-  await Promise.all([carregarAlertas(), carregarLista(), carregarErros()]);
+  await Promise.all([carregarAlertas(), carregarLista(), carregarErros(), carregarHistorico()]);
 }
+
+// Etapa 8 (parte 2): histórico de alterações (barberium.audit_log), só para o dono do Barberium.
+const NOME_DO_ASSUNTO = { dinheiro: 'dinheiro', estorno: 'estorno', cancelamento: 'concluído cancelado', estoque: 'estoque', permissoes: 'permissões', configuracoes: 'configurações', precos: 'preços' };
+const NOME_DO_CAMPO = {
+  price_cents: 'Preço', amount_cents: 'Valor', cost_cents: 'Custo', total_price_cents: 'Valor total', manual_adjustment_cents: 'Desconto/acréscimo',
+  addon_price_cents: 'Preço do adicional', addon_duration_min: 'Duração do adicional (min)', custom_price_cents: 'Preço do profissional', custom_duration_min: 'Duração do profissional (min)',
+  status: 'Situação', is_active: 'Ativo', name: 'Nome', description: 'Descrição', duration_min: 'Duração (min)', duration_label: 'Texto da duração', service_kind: 'Tipo',
+  method: 'Forma de pagamento', payment_method: 'Forma de pagamento', received_at: 'Recebido em', paid_at: 'Pago em', due_date: 'Vencimento', note: 'Observação',
+  cancellation_kind: 'Tipo de cancelamento', cancellation_reason: 'Motivo', cancelled_at: 'Cancelado em', reason: 'Motivo', refund_method: 'Forma do estorno',
+  role: 'Papel', quantity_delta: 'Quantidade', quantity_after: 'Estoque depois', movement_type: 'Tipo de movimento', min_stock: 'Estoque mínimo',
+  percentage: 'Percentual', fixed_fee_cents: 'Taxa fixa', installments: 'Parcelas', default_percent: 'Comissão padrão (%)', percent: 'Comissão (%)', mode: 'Modo',
+  opening_balance_cents: 'Abertura do caixa', expected_closing_cents: 'Esperado no fechamento', counted_closing_cents: 'Contado no fechamento', difference_cents: 'Diferença do caixa',
+  closing_justification: 'Justificativa', paid_cents: 'Pago', total_cents: 'Total', adjustment_cents: 'Ajuste', city: 'Cidade', state: 'UF', whatsapp: 'WhatsApp', timezone: 'Fuso',
+};
+const VERBO = { criou: 'criou', alterou: 'alterou', apagou: 'apagou' };
+function nomeDoCampo(k) {
+  if (k.startsWith('settings.')) return `Configuração: ${k.slice(9)}`;
+  if (k.startsWith('permissions.')) return `Permissão: ${k.slice(12)}`;
+  if (k.startsWith('rules.')) return `Regra: ${k.slice(6)}`;
+  return NOME_DO_CAMPO[k] || k;
+}
+function valorDoCampo(k, v) {
+  if (v === null || v === undefined || v === '') return '—';
+  if (typeof v === 'boolean') return v ? 'sim' : 'não';
+  if (/_cents$/.test(k) && typeof v === 'number') return reais(v);
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return dataHoraBR(v);
+  if (typeof v === 'object') return JSON.stringify(v).slice(0, 120);
+  return String(v).slice(0, 160);
+}
+// Campos que só fazem sentido para o banco (ids) ficam de fora da lista.
+const tecnico = (k) => k === 'id' || /_id$/.test(k) || k === 'slug' || k === 'sort_order' || k === 'image_path';
+function mudancas(h) {
+  const chaves = [...new Set([...Object.keys(h.antes || {}), ...Object.keys(h.depois || {})])].filter((k) => !tecnico(k));
+  if (!chaves.length) return '';
+  return `<ul class="painel-mudancas">${chaves.slice(0, 14).map((k) => {
+    if (h.operacao === 'criou') return `<li><b>${esc(nomeDoCampo(k))}:</b> ${esc(valorDoCampo(k, h.depois[k]))}</li>`;
+    if (h.operacao === 'apagou') return `<li><b>${esc(nomeDoCampo(k))}:</b> ${esc(valorDoCampo(k, h.antes[k]))}</li>`;
+    return `<li><b>${esc(nomeDoCampo(k))}:</b> ${esc(valorDoCampo(k, h.antes[k]))} → ${esc(valorDoCampo(k, h.depois[k]))}</li>`;
+  }).join('')}${chaves.length > 14 ? `<li>… e mais ${chaves.length - 14}</li>` : ''}</ul>`;
+}
+async function carregarHistorico() {
+  const caixa = $('#painelHistorico');
+  caixa.innerHTML = '<div class="empty">Carregando…</div>';
+  try {
+    const lista = await rpc('barberium_platform_audit_log', {
+      p_barbearia: $('#historicoBarbearia').value || null,
+      p_categoria: $('#historicoCategoria').value || null,
+      p_dias: Number($('#historicoDias').value) || 30,
+    });
+    $('#painelHistoricoConta').textContent = `${lista.length}${lista.length === 300 ? '+' : ''} alteraç${lista.length === 1 ? 'ão' : 'ões'}`;
+    $('#painelHistoricoConta').classList.toggle('hidden', !lista.length);
+    caixa.innerHTML = lista.length ? lista.map((h) => `
+      <article class="painel-card">
+        <div class="painel-card-topo">
+          <h3 style="font-size:15px">${esc(h.quem)} ${VERBO[h.operacao] || h.operacao} ${esc(h.rotulo)}</h3>
+          <span class="painel-status ${['estorno', 'cancelamento'].includes(h.categoria) ? 'inativa' : 'painel-pendente'}">${esc(NOME_DO_ASSUNTO[h.categoria] || h.categoria)}</span>
+        </div>
+        <p>${dataHoraBR(h.criado_em)}${h.barbershop_name ? ` • ${esc(h.barbershop_name)}` : ''}</p>
+        ${mudancas(h)}
+      </article>`).join('') : '<div class="empty">Nenhuma alteração no período.</div>';
+  } catch (e) {
+    caixa.innerHTML = `<div class="empty">${esc(e.message || 'Não foi possível carregar.')}</div>`;
+  }
+}
+['#historicoBarbearia', '#historicoCategoria', '#historicoDias'].forEach((s) => { $(s).onchange = carregarHistorico; });
 
 // Etapa 8: erros inesperados das páginas (barberium.error_log), um cartão por erro e página.
 const NOME_DA_AREA = { cliente: 'Site do cliente', equipe: 'Área da Equipe', painel: 'Painel' };
@@ -107,6 +172,11 @@ async function carregarLista() {
   const lista = $('#painelLista');
   try {
     const barbearias = await rpc('barberium_platform_barbershops');
+    // Filtro do histórico de alterações: uma opção por barbearia.
+    const filtro = $('#historicoBarbearia');
+    const escolhida = filtro.value;
+    filtro.innerHTML = '<option value="">Todas as barbearias</option>' + barbearias.map((b) => `<option value="${esc(b.slug)}">${esc(b.name)}</option>`).join('');
+    filtro.value = escolhida;
     lista.innerHTML = barbearias.length ? barbearias.map(cartao).join('') : '<div class="empty">Nenhuma barbearia ainda.</div>';
     lista.querySelectorAll('[data-convite]').forEach((b) => { b.onclick = () => gerarConvite(b.dataset.convite, b); });
   } catch (e) {

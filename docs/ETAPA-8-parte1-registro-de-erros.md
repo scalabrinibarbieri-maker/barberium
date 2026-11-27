@@ -117,3 +117,13 @@ Banco local igual ao da produção (106 migrations e os dados fictícios). Site 
 4. **Repositório:**
    - apagar a migration `20261127200000_registro_de_erros.sql`, o teste `17_registro_de_erros.sql`, `erros.spec.js` e a pasta `supabase/vigia/`;
    - voltar a lista de `05_acesso_e_permissoes.sql`.
+
+## Validação (27/11)
+
+| O quê | Resultado |
+| --- | --- |
+| Pacote `pacote-etapa8a.zip` e o vigia subido à mão | A main (`00a54c9`) ficou idêntica à branch da etapa, com `.github/workflows/vigia.yml` |
+| Publicar no teste e Publicar em produção | Os dois sites estão na versão `00a54c9` |
+| Banco real e banco de teste (só leitura) | 107 migrations; `20261127200000 registro_de_erros` aplicada pelo pipeline nos dois, com as três funções iguais nos dois. Na produção, nenhum erro registrado. No teste, os 2 registros que o teste no navegador faz de propósito, mais 2 do próprio teste automático: um "sem internet" de uma chamada cortada quando o teste fecha a página (corrigido na parte 2: a página que está fechando não registra mais) e o erro do script inexistente que o teste de versão carrega de propósito |
+| Site real e site de teste | 48 arquivos idênticos aos montados a partir da main |
+| Navegador, sem login | Site do cliente (real e teste), Área da Equipe e painel abrem sem erro de JavaScript, carregam o `shared/erros.js` da versão nova e não mandam nenhum registro. O painel tem a seção "Erros dos últimos 7 dias" |

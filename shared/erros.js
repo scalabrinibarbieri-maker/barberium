@@ -19,6 +19,9 @@ const fetchOriginal = window.fetch.bind(window);
 let area = null;
 let enviados = 0;
 const jaEnviados = new Set();
+// Página fechando ou trocando: as chamadas em andamento são cortadas pelo navegador e falham
+// como "sem internet". Isso não é defeito (etapa 8, parte 2: o site de teste registrava).
+let saindo = false;
 
 // Mesma limpeza que o banco faz (barberium.limpar_mensagem_de_erro), na mesma ordem.
 export function limparMensagem(texto) {
@@ -95,7 +98,7 @@ export function anotarFalha(erro, { caminho = '' } = {}) {
     const doBanco = !chamada.startsWith('/'); // chamada a uma função do banco (rpc)
     let tipo = null;
     if (codigoBanco === 'TEMPO_ESGOTADO') tipo = 'prazo';
-    else if (!status && (erro instanceof TypeError || /fetch|network|load failed/i.test(String(erro.message)))) tipo = 'rede';
+    else if (!status && (erro instanceof TypeError || /fetch|network|load failed/i.test(String(erro.message)))) tipo = saindo ? null : 'rede';
     else if (status >= 500) tipo = 'chamada';
     else if (doBanco && status && status !== 401 && codigoBanco && codigoBanco !== 'P0001') tipo = 'chamada';
     if (!tipo) return erro;
@@ -127,6 +130,9 @@ function anotarErroDaPagina(erro, arquivo = '', linha = 0) {
 export function ligarRegistro({ area: qual }) {
   if (area) return;
   area = qual;
+  window.addEventListener('pagehide', () => { saindo = true; });
+  window.addEventListener('beforeunload', () => { saindo = true; });
+  window.addEventListener('pageshow', () => { saindo = false; });
   window.addEventListener('error', (e) => {
     // Só os scripts do próprio site (extensões do navegador e outros sites ficam de fora).
     if (e.filename && !e.filename.startsWith(location.origin)) return;

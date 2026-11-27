@@ -60,6 +60,34 @@
 
       <section class="painel-bloco">
         <div class="painel-titulo">
+          <h2 class="section-mini-title">Histórico de alterações</h2>
+          <span id="painelHistoricoConta" class="painel-status hidden"></span>
+        </div>
+        <p class="painel-ajuda">Quem mudou o quê em dinheiro (pagamentos, despesas, comissões, caixa), estornos, atendimentos concluídos cancelados, estoque, permissões, configurações e preços, em todas as barbearias. Só você vê. Mostra até 300 por vez.</p>
+        <div class="painel-filtros">
+          <select id="historicoBarbearia" aria-label="Barbearia"><option value="">Todas as barbearias</option></select>
+          <select id="historicoCategoria" aria-label="Assunto">
+            <option value="">Todos os assuntos</option>
+            <option value="dinheiro">Dinheiro</option>
+            <option value="estorno">Estornos</option>
+            <option value="cancelamento">Concluídos cancelados</option>
+            <option value="estoque">Estoque</option>
+            <option value="permissoes">Permissões</option>
+            <option value="configuracoes">Configurações</option>
+            <option value="precos">Preços</option>
+          </select>
+          <select id="historicoDias" aria-label="Período">
+            <option value="7">7 dias</option>
+            <option value="30" selected>30 dias</option>
+            <option value="90">90 dias</option>
+            <option value="366">1 ano</option>
+          </select>
+        </div>
+        <div id="painelHistorico" class="painel-lista"><div class="empty">Carregando…</div></div>
+      </section>
+
+      <section class="painel-bloco">
+        <div class="painel-titulo">
           <h2 class="section-mini-title">Barbearias</h2>
           <button id="painelNovaBotao" class="gold-btn small" type="button">+ Nova barbearia</button>
         </div>
