@@ -3,7 +3,8 @@
 # o deploy confere se tudo o que as páginas e o service worker carregam está publicado.
 #
 # Etapa 2 (19/10/2026): lista igual ao que o deploy antigo publicava ("cp ./*.js" e pastas inteiras),
-# menos as .gitkeep. Os três marcados "sem uso" não são carregados por nenhuma página e saem na etapa 9.
+# menos as .gitkeep.
+# Etapa 9A (05/12/2026): retiradas as duas entradas obsoletas ainda publicadas.
 
 # Site do cliente
 index.html
@@ -24,7 +25,6 @@ cliente/profissionais.js
 cliente/profissionais.css
 cliente/planos.js
 cliente/acesso.js
-barber-commissions-v12.30.js   # sem uso (cópia antiga; sai na etapa 9)
 
 # Comum às duas áreas
 shared/atualizacao.js
@@ -52,7 +52,6 @@ assets/sobrancelha.webp
 assets/vinicius-nunes.webp
 
 # Área da Equipe
-equipe/barberium-v12.12.js   # sem uso
 equipe/desktop-v12.16.css
 equipe/finance-reports.js
 equipe/index.html
