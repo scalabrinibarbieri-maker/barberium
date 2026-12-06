@@ -6,7 +6,7 @@ Desde a etapa 2 (19/10/2026), toda mudança passa pelo **teste** antes de chegar
 
 Na página do repositório, toque em **Add file → Upload files**.
 
-- **Pacote** (`pacote-*.zip`): envie na página principal, sem descompactar.
+- **Pacote** (`pacote-*.zip`): envie na página principal, sem descompactar. Use [este link para enviar à raiz da main](https://github.com/scalabrinibarbieri-maker/barberium/upload/main). Não envie dentro de `equipe/`, `cliente/` ou outra pasta: nesse caso Aplicar pacote não é acionado, mesmo que Publicar no teste fique verde. Confira o commit `Aplica pacote-<nome>.zip` antes de autorizar a produção.
 - **Arquivos de `.github/workflows`**: envie direto naquela pasta.
 
 O GitHub roda **Publicar no teste** sozinho, e leva uns 8 minutos. Para acompanhar, abra a aba **Actions**.
@@ -91,3 +91,4 @@ O sinal **~** no resumo não é erro. Ele marca um defeito que já conhecemos e 
 | Segunda, 06h23 | Banco reproduzível | Confere se alguém mexeu na produção sem migration e roda os testes do banco |
 | De hora em hora | Publicar endereços | Põe no ar, na versão da produção, o endereço `nome.barberium.pages.dev` de barbearia nova cadastrada no painel. Também roda à mão, logo depois de cadastrar |
 | Segunda e quinta, 07h41 | Publicar no teste | Mantém o banco de teste acordado (o plano grátis dorme depois de uma semana sem uso) e roda todos os testes. Cada rodada marca e cancela 1 horário na Scalabrini de teste |
+| Todo dia, 07h23 | Vigia diário | Confere erros novos das páginas e falhas das tarefas agendadas do banco, em modo somente leitura |
