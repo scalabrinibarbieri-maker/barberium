@@ -331,7 +331,6 @@ let campaignTemplatesCache=[];
 
 function brDateOnly(v){if(!v)return'—';const s=String(v).slice(0,10);const [y,m,d]=s.split('-');return y&&m&&d?`${d}/${m}/${y}`:s}
 function monthLabel(v){if(!v)return'';return new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric'}).format(new Date(`${String(v).slice(0,10)}T12:00:00`)).replace(/\./g,'')}
-function phoneLabel(c){return c.phone?c.phone:(c.has_phone?'WhatsApp já cadastrado ✓':'Sem telefone')}
 
 function switchClientTab(tab){
   currentClientTab=tab;

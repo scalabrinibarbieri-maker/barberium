@@ -1,7 +1,6 @@
 import { criarCliente } from '../shared/api.js?v=1';
 
 const $=(s,r=document)=>r.querySelector(s);
-const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=(v='')=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
 const money=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format((Number(n)||0)/100);
 const dateBR=v=>v?new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(`${String(v).slice(0,10)}T12:00:00`)):'—';
@@ -20,7 +19,6 @@ function openModal(eyebrow,title,html){const back=$('#modalBackdrop');if(!back)r
 function monthRange(month){const m=/^\d{4}-\d{2}$/.test(month||'')?month:mesDeHoje();const [y,mo]=m.split('-').map(Number);const end=new Date(y,mo,0).getDate();return [`${m}-01`,`${m}-${String(end).padStart(2,'0')}`]}
 function paymentMethodLabel(v){return({pix:'Pix',cash:'Dinheiro',debit:'Débito',credit:'Crédito',transfer:'Transferência',other:'Outro',pending_cancelled:'Pendência cancelada'})[v]||v||'—'}
 function statusLabel(v){return({paid:'Paga',predicted:'Prevista',open:'Em aberto',partial:'Parcial',settled:'Paga',cancelled:'Cancelada'})[v]||v||'—'}
-function refundStatusLabel(v){return({paid:'Recebido',refunded:'Reembolsado',partial_refund:'Reembolso parcial'})[v]||v||'Recebido'}
 function reportTypeLabel(v){return({complete:'Relatório financeiro completo',revenue:'Faturamento',payments:'Recebimentos, taxas e provedores',expenses:'Despesas',commissions:'Comissões',receivables:'Contas a receber',cash:'Caixa físico',dre:'DRE / Resultado'})[v]||v}
 function safeName(v){return String(v||'relatorio').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
 function csvCell(v){const s=String(v??'');return `"${s.replaceAll('"','""')}"`}
