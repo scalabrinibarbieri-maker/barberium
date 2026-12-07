@@ -55,7 +55,7 @@ self.addEventListener('install',event=>{
   self.skipWaiting();
 });
 self.addEventListener('activate',event=>{
-  event.waitUntil(caches.keys().then(nomes=>Promise.all(nomes.filter(n=>n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));
+  event.waitUntil(caches.keys().then(nomes=>Promise.all(nomes.filter(n=>n.startsWith('barberium-')&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));
 });
 self.addEventListener('fetch',event=>{
   const pedido=event.request;
@@ -63,6 +63,11 @@ self.addEventListener('fetch',event=>{
   const url=new URL(pedido.url);
   if(url.origin!==self.location.origin)return;
   if(url.pathname.endsWith('/versao.json')||url.pathname.endsWith('/sw.js'))return;
+  // Links de acesso e convite carregam credenciais de uso único: nunca guardar a URL
+  // no Cache Storage nem tentar abrir uma cópia antiga sem rede.
+  if(pedido.mode==='navigate'&&(url.searchParams.has('acesso')||url.searchParams.has('convite'))){
+    event.respondWith(fetch(pedido,{cache:'no-store'}));return;
+  }
   if(pedido.mode==='navigate'){event.respondWith(daRedePrimeiro(pedido,'document').catch(()=>paginaGuardada(url)));return}
   const tipo=pedido.destination;
   if(tipo==='script'||tipo==='style'){event.respondWith(daRedePrimeiro(pedido,tipo));return}

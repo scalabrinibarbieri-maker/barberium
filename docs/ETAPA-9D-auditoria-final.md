@@ -1,0 +1,30 @@
+# Etapa 9D — Auditoria de estabilização
+
+Data: 07/12/2026. Base: `b29e3e3df17df3689224e53d1b0db8776c39ad18` (ZIP GitHub recebido, comentário e integridade conferidos). Publicação de produção 47731871825, concluída com sucesso. Esta etapa não altera o banco nem a produção diretamente.
+
+## Achados confirmados e correções
+
+- `shared/api.js`: um 401 de uma conta antiga podia ser repetido com o token de outra conta; refresh em andamento podia sobrescrever uma sessão nova ou ressuscitar a antiga após logout. Confere identidade (`user.id`, ou mesmo token quando não há id), sessão corrente antes de salvar e antes de repetir a requisição; mantém renovação única concorrente. Sessões sem identidade não comprovada não reaproveitam um token diferente recebido de outra aba. Não muda a chave de armazenamento.
+- `sw.js`: navegação com `?acesso=` ou `?convite=` era cacheável. Agora usa rede sem Cache Storage e sem fallback offline para esses links, pois já dependem de rede para validar o código. A próxima ativação elimina os caches antigos do Barberium. Isso não apaga histórico, logs do servidor nem caches de navegadores ainda não atualizados.
+- `sw.js`: ativação apagava caches alheios no mesmo domínio. Agora limita a exclusão ao prefixo `barberium-`.
+
+## Validação executada
+
+- `node --test testes/unit/seguranca-9d.test.mjs`: base 3/9 aprovados (6 falhas); corrigida 9/9. Testes simulam rede, armazenamento e service worker; não são testes contra o Supabase real.
+- `testes/e2e/sessao.spec.js`: sessão simulada com `user.id` e inclusão dos testes de regressão no Playwright existente para execução futura pelo GitHub. O Playwright não foi executado nesta sessão.
+- Montagem de teste e produção bem-sucedida com mesmo commit de referência, 63 arquivos em cada. Somente `shared/api.js` e `sw.js` diferem nas duas comparações. Sintaxe de 30 scripts publicados aprovada com Node 22.
+- Diretório `supabase/` idêntico à base, incluindo 108 migrations. Sem mudanças em workflows, layout, regras financeiras ou permissões SQL.
+- Triagem por padrões de PEM privado, chave secreta Supabase, token GitHub, JWT literal e URL Postgres com senha literal nos arquivos de texto do ZIP: nenhuma ocorrência desses padrões. Isso não é uma garantia de ausência de segredos nem uma auditoria do histórico Git.
+
+## Cobertura e pendências
+
+- Banco, isolamento, perfis, caixa, comissão e agendamento: suíte existente (18 arquivos SQL) e comparação estrutural passaram no workflow de produção 9C. A varredura de isolamento usa IDs de outro tenant e não possui exceções conhecidas na lista atual; não cobre todas as combinações de parâmetros, concorrência ou todos os endpoints. Não reexecutada localmente, sem Postgres/Supabase de produção acessível nesta sessão.
+- Desempenho: montagem, referências e sintaxe aprovadas; sem benchmark independente de latência, Lighthouse, carga ou consultas. Medir em staging antes de escalar.
+- Repositório GitHub público confirmado. A documentação da etapa 0 prevê torná-lo privado no fim da estabilização; dono deve decidir/realizar e conferir consumo de Actions e acessos. A privacidade não substitui RLS nem autenticação.
+- Backup SQL diário criptografado, workflow existente; verificar restauração em ambiente isolado e implementar cópia de objetos do Storage. Backup do schema e dados não equivale a backup dos arquivos de imagens. Não foi feita restauração nesta auditoria.
+- Revisar funções SQL legadas, logs de acesso, rate limiting, RLS e permissões efetivas no Supabase. Sem acesso direto, sem certificação de segurança abrangente. Não apagar funções antigas sem verificação de dependências e uso.
+- Antes de IA com acesso real: identidade do cliente pelo canal verificado, vínculo de tenant no servidor, credenciais restritas, operações explícitas de agendar/cancelar/reagendar, idempotência e confirmação, limites de chamadas, auditoria sem dados sensíveis, transferência para humano, teste isolado. Nunca expor service_role ao navegador ou modelo; não confiar em IDs sugeridos pelo modelo. Sem integração WhatsApp nesta etapa.
+
+## Instalação e reversão
+
+Enviar `pacote-etapa9d.zip` na raiz da main. Aguardar Aplicar pacote e Publicar no teste; verificar login, logout, dois usuários/abas, convite e acesso de cliente. Publicar em produção apenas depois de validar a mesma versão no teste. Se precisar reverter, restaurar `shared/api.js`, `sw.js`, `testes/e2e/sessao.spec.js` e `docs/README.md` do commit base e remover `testes/unit/seguranca-9d.test.mjs` e este documento. Não reverter migrations: nenhuma foi alterada. A reversão reintroduz as falhas descritas; preferir corrigir eventual regressão.

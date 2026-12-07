@@ -37,7 +37,7 @@ function supabaseFalso() {
   const estado = { validos: new Set(), refresh: new Map(), renovacoes: 0, recusadas: 0, n: 0, atrasoMs: 150, respostaRpc: null, penduradas: [] };
   estado.novaSessao = () => {
     estado.n += 1;
-    const s = { access_token: `acesso-${estado.n}`, refresh_token: `refresh-${estado.n}`, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600 };
+    const s = { user: { id: 'usuario-simulado' }, access_token: `acesso-${estado.n}`, refresh_token: `refresh-${estado.n}`, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600 };
     estado.validos.add(s.access_token);
     estado.refresh.set(s.refresh_token, true);
     return s;
@@ -197,4 +197,9 @@ test('chamada que não responde termina em 30 s com uma mensagem clara', async (
   await page.clock.fastForward(2_000);
   await expect.poll(() => page.evaluate(() => window.resultado)).toEqual({ m: 'A conexão demorou demais. Confira a internet e tente de novo.', c: 'TEMPO_ESGOTADO' });
   sb.penduradas.forEach((ok) => ok());
+});
+
+// Etapa 9D: regressões determinísticas (Node, sem acesso ao banco ou ao navegador).
+test('regressões de segurança de sessão e cache', () => {
+  execFileSync(process.execPath, ['--test', join(RAIZ_REPO, 'testes/unit/seguranca-9d.test.mjs')], { stdio: 'pipe' });
 });

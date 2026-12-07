@@ -70,14 +70,21 @@ async function buscar(transporte, url, init, prazo) {
 
 let renovacaoEmAndamento = null;
 const refreshRecusados = new Set();
+// Tokens mudam ao renovar; o id do usuário não muda. Não reaproveitar o login de
+// outra conta para repetir uma operação que saiu com o login anterior.
+const mesmaSessao = (a, b) => !!a?.access_token && a.access_token === b?.access_token;
+const mesmaConta = (a, b) => mesmaSessao(a, b) || (!!a?.user?.id && a.user.id === b?.user?.id);
+const sessaoAindaAtual = (nova) => mesmaSessao(nova, lerSessao()) ? nova : null;
 
 // Renova o login. "usada" é a sessão com que a chamada recebeu 401: se o login guardado já é
 // outro, alguém renovou antes e basta usar o guardado. Devolve a sessão nova, ou null.
 export function renovarSessao({ transporte = transportePadrao, usada = lerSessao() } = {}) {
-  if (renovacaoEmAndamento) return renovacaoEmAndamento;
+  if (renovacaoEmAndamento) return renovacaoEmAndamento.then((nova) =>
+    mesmaConta(usada, nova) ? sessaoAindaAtual(nova) : null);
   const executar = async () => {
     const atual = lerSessao();
-    if (atual?.access_token && usada?.access_token && atual.access_token !== usada.access_token) return atual;
+    if (!mesmaConta(atual, usada)) return null;
+    if (!mesmaSessao(atual, usada)) return atual;
     if (!atual?.refresh_token || refreshRecusados.has(atual.refresh_token)) return null;
     const { resposta, texto } = await buscar(transporte, `${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
       method: 'POST',
@@ -87,9 +94,14 @@ export function renovarSessao({ transporte = transportePadrao, usada = lerSessao
     if (!resposta.ok) {
       refreshRecusados.add(atual.refresh_token);
       const depois = lerSessao();
-      return depois?.refresh_token && depois.refresh_token !== atual.refresh_token ? depois : null;
+      return mesmaConta(atual, depois) && depois?.refresh_token && depois.refresh_token !== atual.refresh_token ? depois : null;
     }
     const nova = JSON.parse(texto);
+    // O usuário pode ter saído ou trocado de conta enquanto o refresh estava na rede.
+    // Não ressuscitar a sessão anterior nem sobrescrever um login mais recente.
+    const depois = lerSessao();
+    if (!mesmaSessao(atual, depois)) return mesmaConta(atual, depois) ? depois : null;
+    if (!nova?.access_token || (atual?.user?.id && atual.user.id !== nova?.user?.id)) return null;
     salvarSessao(nova);
     return nova;
   };
@@ -135,7 +147,7 @@ export function criarCliente({ transporte = transportePadrao } = {}) {
     let { resposta, texto } = await buscar(transporte, `${SUPABASE_URL}${caminho}`, { ...opcoes, headers }, prazo);
     if (resposta.status === 401 && sessao?.refresh_token) {
       const nova = await renovarSessao({ transporte, usada: sessao });
-      if (nova?.access_token) {
+      if (nova?.access_token && sessaoAindaAtual(nova)) {
         headers.Authorization = `Bearer ${nova.access_token}`;
         ({ resposta, texto } = await buscar(transporte, `${SUPABASE_URL}${caminho}`, { ...opcoes, headers }, prazo));
       }

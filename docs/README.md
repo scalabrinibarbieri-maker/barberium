@@ -37,6 +37,7 @@
 - [Estabilização · Etapa 9A · Arquivos obsoletos do site](ETAPA-9A-arquivos-obsoletos.md)
 - [Estabilização · Etapa 9B · Funções JavaScript sem uso](ETAPA-9B-funcoes-javascript.md)
 - [Etapa 9C — Organização e documentação](ETAPA-9C-organizacao.md)
+- [Etapa 9D — Auditoria de estabilização](ETAPA-9D-auditoria-final.md)
 
 ## Histórico e reversões
 
