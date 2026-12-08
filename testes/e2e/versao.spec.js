@@ -18,7 +18,7 @@ test.use({ serviceWorkers: 'allow' });
 test.describe.configure({ mode: 'serial' });
 
 let servidor, base;
-const site = { pasta: '', swAntigo: false, versaoJson: null, diagnostico: false };
+const site = { pasta: '', swAntigo: false, versaoJson: null };
 const builds = {};
 
 function montar(versao) {
@@ -28,42 +28,10 @@ function montar(versao) {
   return join(pasta, 'site');
 }
 
-// Instrumentação APENAS do servidor local deste cenário. Identifica o código que
-// chamou caches.delete; não muda os nomes selecionados nem suprime exclusões.
-function observarWorker(codigo, origem, req) {
-  if (!site.diagnostico) return codigo;
-  console.log(`[9D4 SW] servido ${origem}: ${req.url}`);
-  const prefixo = `(() => {
-    const original = self.caches.delete.bind(self.caches);
-    self.caches.delete = async (nome) => {
-      const resultado = await original(nome);
-      try {
-        await fetch(new URL('/__teste_sw_evento', self.location.origin), {
-          method: 'POST', cache: 'no-store',
-          body: JSON.stringify({ origem: ${JSON.stringify(origem)}, script: self.location.href, nome, resultado })
-        });
-      } catch { /* a observação não deve impedir a ativação */ }
-      return resultado;
-    };
-  })();\n`;
-  return prefixo + codigo.toString('utf8');
-}
-
 // Servidor parecido com o Cloudflare Pages: "/" e "/equipe/" viram index.html, e arquivo que não
 // existe devolve a página inicial com status 200 (o modo SPA que o Cloudflare usa no site).
 function servir(req, res) {
   const caminho = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (caminho === '/__teste_sw_evento' && req.method === 'POST' && site.diagnostico) {
-    let corpo = '';
-    req.on('data', (parte) => { corpo += parte; });
-    req.on('end', () => {
-      console.log('[9D4 DELETE] ' + corpo);
-      res.writeHead(204, { 'Cache-Control': 'no-store' });
-      res.end();
-    });
-    return;
-  }
-
   // Página neutra: evita que app.js registre /sw.js enquanto o teste instala o worker histórico.
   if (caminho === '/__teste_sw_antigo.html') {
     res.writeHead(200, { 'Content-Type': TIPOS['.html'], 'Cache-Control': 'no-store' });
@@ -71,7 +39,7 @@ function servir(req, res) {
   }
   if (caminho === '/sw.js' && site.swAntigo) {
     res.writeHead(200, { 'Content-Type': TIPOS['.js'], 'Cache-Control': 'no-cache' });
-    return res.end(observarWorker(readFileSync(SW_ANTIGO), 'historico', req));
+    return res.end(readFileSync(SW_ANTIGO));
   }
   if (caminho === '/versao.json' && site.versaoJson) {
     res.writeHead(200, { 'Content-Type': TIPOS['.json'], 'Cache-Control': 'no-store' });
@@ -80,8 +48,7 @@ function servir(req, res) {
   let arquivo = normalize(join(site.pasta, caminho.endsWith('/') ? caminho + 'index.html' : caminho));
   if (!arquivo.startsWith(site.pasta) || !existsSync(arquivo) || statSync(arquivo).isDirectory()) arquivo = join(site.pasta, 'index.html');
   res.writeHead(200, { 'Content-Type': TIPOS[extname(arquivo)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-  const codigo = readFileSync(arquivo);
-  res.end(caminho === '/sw.js' ? observarWorker(codigo, 'atual', req) : codigo);
+  res.end(readFileSync(arquivo));
 }
 
 test.beforeAll(async () => {
@@ -92,7 +59,7 @@ test.beforeAll(async () => {
   base = `http://127.0.0.1:${servidor.address().port}`;
 });
 test.afterAll(async () => { await new Promise((ok) => servidor.close(ok)); });
-test.beforeEach(() => { site.pasta = builds.a; site.swAntigo = false; site.versaoJson = null; site.diagnostico = false; });
+test.beforeEach(() => { site.pasta = builds.a; site.swAntigo = false; site.versaoJson = null; });
 
 const versaoDaPagina = (page) => page.locator('meta[name="barberium-versao"]').getAttribute('content');
 const caches = (page) => page.evaluate(async () => (await self.caches.keys()).sort());
@@ -233,12 +200,9 @@ test('se a recarga não trouxer a versão nova, não fica recarregando sem parar
 });
 
 test('celular com o service worker de antes da etapa 4 passa para o novo e apaga o cache velho', async ({ page }) => {
-  site.diagnostico = true;
   site.swAntigo = true;
   await page.goto(base + '/__teste_sw_antigo.html');
   await page.evaluate(() => navigator.serviceWorker.register('./sw.js?v=12.4', { updateViaCache: 'none' }));
-  // active pode ainda estar em activating. O worker histórico apaga TODOS os outros
-  // caches na ativação; só crie o cache alheio depois que ele tiver terminado.
   await page.waitForFunction(async () => {
     const reg = await navigator.serviceWorker.getRegistration('/');
     return reg?.active?.state === 'activated' &&
@@ -247,37 +211,51 @@ test('celular com o service worker de antes da etapa 4 passa para o novo e apaga
       !reg.installing && !reg.waiting;
   });
   await expect.poll(() => caches(page)).toEqual(['scalabrini-client-v12-48']);
-  // Um cache alheio no mesmo domínio não deve ser removido pelo worker NOVO.
-  const marcador = '/__teste_cache_terceiro';
-  await page.evaluate(async (url) => {
-    const cache = await self.caches.open('outro-app');
-    await cache.put(url, new Response('conteudo-de-terceiro'));
-  }, marcador);
-  const lerMarcador = () => page.evaluate(async (url) => {
-    // CacheStorage.match com cacheName não cria um cache ausente.
-    const resposta = await self.caches.match(url, { cacheName: 'outro-app' });
-    return resposta ? await resposta.text() : null;
-  }, marcador);
-  expect(await caches(page)).toEqual(['outro-app', 'scalabrini-client-v12-48']);
-  expect(await lerMarcador()).toBe('conteudo-de-terceiro');
-  console.log('[9D4 ANTES] ' + JSON.stringify(await caches(page)));
-
-  site.swAntigo = false; // publica a etapa 4
+  // A fixture histórica apaga caches alheios. A 9D4 comprovou a interferência
+  // nas duas tentativas. Este cenário conserva o worker histórico integral e
+  // verifica a migração real; a proteção de terceiros é exercitada separadamente.
+  site.swAntigo = false;
   site.pasta = builds.b;
   await page.goto(base + '/');
-  // O Chrome pode manter o antigo ativo enquanto a página ainda carrega; ele troca assim que o
-  // antigo fica sem trabalho. Enquanto isso, o antigo já busca páginas e scripts da internet.
-  try {
-    await expect.poll(() => caches(page), { timeout: 60_000 }).toEqual(['barberium-bbbbbbb', 'outro-app']);
-    expect(await lerMarcador()).toBe('conteudo-de-terceiro');
-  } finally {
-    console.log('[9D4 DEPOIS] ' + JSON.stringify({ caches: await caches(page), registros: await registros(page), marcador: await lerMarcador() }));
-  }
+  await expect.poll(() => caches(page), { timeout: 60_000 }).toEqual(['barberium-bbbbbbb']);
   await expect.poll(async () => (await registros(page)).map((r) => r.script)).toEqual([`${base}/sw.js`]);
   // A Área da Equipe registra o mesmo service worker: continua um só.
   await page.goto(base + '/equipe/');
   await page.evaluate(() => navigator.serviceWorker.register('../sw.js', { scope: '../', updateViaCache: 'none' }));
   await page.waitForTimeout(1000);
+  expect(await registros(page)).toEqual([{ escopo: `${base}/`, script: `${base}/sw.js` }]);
+});
+
+test('worker atual remove caches próprios antigos e preserva cache alheio e seu conteúdo', async ({ page }) => {
+  // Contexto limpo, sem instalar o código histórico que apaga caches de terceiros.
+  // Os caches antigos são dados de entrada reais no Cache Storage do Chromium.
+  site.pasta = builds.b;
+  await page.goto(base + '/__teste_sw_antigo.html');
+  expect(await registros(page)).toEqual([]);
+  const marcador = '/__teste_cache_terceiro';
+  const alheios = ['outro-app', 'scalabrini-client-v12-48-outro'];
+  await page.evaluate(async ({ url, alheios }) => {
+    for (const nome of ['barberium-aaaaaaa', 'scalabrini-client-v12-48', ...alheios]) {
+      const cache = await self.caches.open(nome);
+      await cache.put(url, new Response('conteudo:' + nome));
+    }
+  }, { url: marcador, alheios });
+  const lerMarcador = (nome) => page.evaluate(async ({ url, nome }) => {
+    const resposta = await self.caches.match(url, { cacheName: nome });
+    return resposta ? await resposta.text() : null;
+  }, { url: marcador, nome });
+  expect(await caches(page)).toEqual(['barberium-aaaaaaa', 'outro-app', 'scalabrini-client-v12-48', 'scalabrini-client-v12-48-outro']);
+  for (const nome of alheios) expect(await lerMarcador(nome)).toBe('conteudo:' + nome);
+  // Instala o worker publicado, sem instrumentação ou alterações no código.
+  await page.evaluate(() => navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }));
+  await page.waitForFunction(async () => {
+    const reg = await navigator.serviceWorker.getRegistration('/');
+    return reg?.active?.state === 'activated' &&
+      navigator.serviceWorker.controller?.scriptURL === new URL('/sw.js', location.origin).href &&
+      !reg.installing && !reg.waiting;
+  });
+  await expect.poll(() => caches(page), { timeout: 60_000 }).toEqual(['barberium-bbbbbbb', 'outro-app', 'scalabrini-client-v12-48-outro']);
+  for (const nome of alheios) expect(await lerMarcador(nome)).toBe('conteudo:' + nome);
   expect(await registros(page)).toEqual([{ escopo: `${base}/`, script: `${base}/sw.js` }]);
 });
 
