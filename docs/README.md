@@ -44,6 +44,7 @@
 - [Etapa 10A — Arquitetura e requisitos de segurança](ETAPA-10A-recepcionista-arquitetura.md)
 - [Etapa 10B — Núcleo isolado de atendimento](ETAPA-10B-recepcionista-simulador.md)
 - [Etapa 10C1 — Gateway restrito de consulta](ETAPA-10C1-recepcionista-consulta.md)
+- [Etapa 10C2 — Contrato simulado de identidade](ETAPA-10C2-recepcionista-identidade.md)
 
 ## Histórico e reversões
 
