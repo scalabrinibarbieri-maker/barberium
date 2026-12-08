@@ -47,6 +47,7 @@
 - [Etapa 10C2 — Contrato simulado de identidade](ETAPA-10C2-recepcionista-identidade.md)
 - [Etapa 10C3 — Transporte real de consulta em staging](ETAPA-10C3-recepcionista-staging.md)
 - [Etapa 10C4 — Consentimento e vínculo de teste](ETAPA-10C4-recepcionista-vinculo.md)
+- [Etapa 10C5 — Consulta pessoal restrita em staging](ETAPA-10C5-recepcionista-agenda-pessoal.md)
 
 ## Histórico e reversões
 

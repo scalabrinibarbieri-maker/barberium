@@ -31,3 +31,17 @@ export function criarTransporteStaging({ambiente,fetchImpl=globalThis.fetch,time
   }catch{throw Error('consulta staging indisponível');}
  };
 }
+
+// Leitura pessoal isolada. Só o servidor de teste pode fornecer o token do vínculo.
+// Não passar este transporte ao modelo nem ampliar a lista de RPCs públicas.
+export function criarTransportePortalStaging({ambiente,fetchImpl=globalThis.fetch,timeoutMs=10000}={}){
+ if(ambiente!=='teste'||typeof fetchImpl!=='function'||!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>15000)throw Error('configuração staging inválida');
+ const chave=config();
+ return async function rpc(nome,p){
+  if(nome!=='barberium_get_customer_portal'||!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).length!==2||!Object.hasOwn(p,'p_barbershop_slug')||!Object.hasOwn(p,'p_access_token')||!['barbearia-aurora','scalabrini-barbieri'].includes(p.p_barbershop_slug)||typeof p.p_access_token!=='string'||p.p_access_token.length<16||p.p_access_token.length>512||/\s/.test(p.p_access_token))throw Error('RPC pessoal de teste recusada');
+  try{
+   const r=await fetchImpl(`${ORIGEM}/rest/v1/rpc/barberium_get_customer_portal`,{method:'POST',headers:{apikey:chave,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(p),redirect:'error',signal:AbortSignal.timeout(timeoutMs)});
+   if(!r.ok)throw Error('HTTP');return await r.json();
+  }catch{throw Error('consulta pessoal staging indisponível');}
+ };
+}

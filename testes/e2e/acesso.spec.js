@@ -2,6 +2,10 @@
 // site; o cliente abre o link num aparelho sem login e vê os horários dele; o mesmo link não
 // abre de novo. Grava um link e um acesso de um cliente fictício (Cliente Teste 05).
 import { test, expect } from '@playwright/test';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { criarVinculosTeste } from '../../recepcionista/vinculo.mjs';
+import { criarVerificadorIdentidade } from '../../recepcionista/identidade.mjs';
+import { criarTransportePortalStaging } from '../../recepcionista/transporte-staging.mjs';
 
 const SENHA = process.env.STAGING_SENHA_TESTE || '';
 const siteAberto = (page) => page.waitForFunction(() => !document.documentElement.classList.contains('barberium-splash-pending'), null, { timeout: 15000 });
@@ -43,6 +47,32 @@ test('link de acesso: o ADM envia, o cliente abre uma vez e vê os horários', a
   await cliente.evaluate(() => document.querySelector('[data-nav="profile"]').click());
   await expect(cliente.locator('#profileContent')).toContainText('Cliente Teste 05');
   expect(errosCliente).toEqual([]);
+  // 10C5: reutiliza somente o acesso do cliente fictício já criado por este teste.
+  // Não imprimir token, código ou cadastro, nem executar mutações na agenda.
+  const token = await cliente.evaluate(() => JSON.parse(localStorage.getItem('barberium_scalabrini_session_v1') || 'null')?.access_token || null);
+  expect(typeof token === 'string' && token.length >= 16, 'token de teste presente').toBe(true);
+  const cfg = { instancia:'wa-teste', shop:'scalabrini-barbieri', unit:'braganca-paulista' };
+  const chave = randomBytes(32), rpc = criarTransportePortalStaging({ ambiente:'teste' });
+  let codigo, destinatario;
+  const vinculos = criarVinculosTeste({ ambiente:'teste', instancias:[cfg], rpc, enviarDesafio:async d=>{ codigo=d.codigo; destinatario=d.remetente; } });
+  const args = { instancia:cfg.instancia, accessToken:token };
+  const desafio = await vinculos.iniciar(args);
+  expect(desafio.codigo).toBe('desafio_enviado');
+  expect(destinatario === '+5511900000005', 'destinatário é o cliente fictício').toBe(true);
+  expect((await vinculos.confirmar({...args, desafio:desafio.desafio, codigo})).codigo).toBe('vinculo_confirmado');
+  const identidade = criarVerificadorIdentidade({ ambiente:'teste', instancias:[{...cfg,chave}], buscarVinculo:vinculos.buscarVinculo, rpc });
+  function evento(){
+    const e={instancia:cfg.instancia,id:randomUUID(),remetente:destinatario,tipo:'individual',proprio:false,emitidoEm:Date.now()};
+    const assinatura=createHmac('sha256',chave).update(JSON.stringify(['barberium-identidade-v1',e.instancia,e.id,e.remetente,e.tipo,e.proprio,e.emitidoEm])).digest('hex');
+    return [e,assinatura];
+  }
+  const resposta=await identidade.consultarAgenda(...evento());
+  expect(resposta.codigo).toBe('agenda_pessoal');
+  expect(Array.isArray(resposta.horarios)).toBe(true);
+  expect(resposta.horarios.length).toBeLessThanOrEqual(10);
+  expect(resposta.horarios.every(h=>Object.keys(h).sort().join(',')==='fim,inicio,profissional,servico')).toBe(true);
+  expect((await vinculos.revogar(args)).codigo).toBe('vinculo_revogado');
+  expect((await identidade.consultarAgenda(...evento())).codigo).toBe('identidade_nao_verificada');
   await outro.close();
 
   // Terceiro aparelho: o mesmo link não abre de novo.

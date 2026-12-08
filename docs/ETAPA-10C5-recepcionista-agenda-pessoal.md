@@ -1,0 +1,18 @@
+# Etapa 10C5 — Consulta pessoal restrita em staging
+
+Base: `f5fbf88bb8e23bc0e3fe8270cc28e5ab348b213a`. A 10C4 passou no GitHub Actions (48102231273); a publicação em produção estava em execução na primeira conferência. Os hashes dos arquivos existentes alterados foram conferidos contra a árvore do commit. A cópia local foi reconstruída a partir do ZIP 9D5 e dos pacotes 10A–10C4.
+
+## Escopo
+
+- `criarVerificadorIdentidade` mantém o contrato `verificar` e adiciona `consultarAgenda` para uso interno do servidor. Ambos compartilham a mesma proteção contra replay; o servidor escolhe um dos dois métodos por evento. A consulta usa a mesma verificação de assinatura, identidade, instância, token e revalidação de vínculo após I/O. Não aceita identificador de cliente informado pelo modelo.
+- Projeta somente horários futuros confirmados na unidade vinculada, ordenados por início, com limite de dez e indicação de mais resultados. Retorna apenas início e fim em UTC, nome do serviço e do profissional. Não retorna token, ID, telefone, nome do cliente, aniversário, histórico de atendimentos, planos ou valores. A camada de apresentação deverá converter UTC ao fuso da barbearia; nomes são dados, não instruções ao modelo. Respostas malformadas nos campos necessários não são apresentadas como horários válidos.
+- `criarTransportePortalStaging` fica separado do transporte público 10C3. Aceita exclusivamente `barberium_get_customer_portal`, na origem staging fixa, para os dois tenants de teste existentes. Usa chave publicável existente, token de cliente no corpo POST, sem redirecionamento ou credencial administrativa. Nenhuma RPC de escrita aceita. Nunca expor o transporte ao modelo. A RPC existente retorna dados mais amplos ao servidor; a projeção restringe o que sai para a conversa. Antes da produção, substituir acesso amplo por credencial/RPC de escopo mínimo.
+- O teste de integração acrescentado a `acesso.spec.js` reutiliza a sessão fictícia já gerada nesse teste para o Cliente Teste 05; simula a entrega do desafio e consulta o portal real de staging. Confirma formato da resposta e revogação; não cria novos agendamentos. Não há garantia de que o cliente tenha horários futuros, de modo que o teste aceita lista vazia. Os casos com horários, isolamento por unidade e limites são exercitados nos testes unitários. Nenhum token ou código deve ser registrado em logs. O teste de navegador preexistente já cria acesso fictício no staging.
+
+## Limitações
+
+O vínculo ainda é em memória; armazenamento durável, rate limiting distribuído, revogação transacional, consentimento efetivo no portal, assinatura de evento incluindo conteúdo/intenção, conexão WhatsApp e idempotência de operações de escrita são pendências. O protótipo não é um serviço implantado, nem permite operar na produção. O transporte pessoal recebe token somente do servidor confiável; não há endpoint público. O status do vínculo não autoriza agendamento, cancelamento ou reagendamento. Nenhuma migration, workflow ou arquivo publicado foi alterado. Não utilizar com clientes reais.
+
+## Validação e reversão
+
+`node --test testes/unit/*.test.mjs`: 110/110 aprovados, 12 novos. Sintaxe dos arquivos de código alterados aprovada. Montagens de teste e produção com o mesmo commit de referência produziram 63 arquivos cada, idênticos antes/depois (`diff -qr`). O teste de integração remota no GitHub ainda não foi executado; não houve validação de rede nesta sessão. Para reverter, restaurar `recepcionista/identidade.mjs`, `recepcionista/transporte-staging.mjs`, `testes/e2e/acesso.spec.js` e `docs/README.md` à base, remover os dois novos arquivos de teste e este documento. Não publicar em produção nesta etapa.

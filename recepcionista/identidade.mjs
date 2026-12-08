@@ -24,7 +24,7 @@ export function criarVerificadorIdentidade({ambiente,instancias,buscarVinculo,rp
   }
   const vistos=new Map();
   const bindingOk=(v,ctx,e,t)=>exact(v,fieldsBinding)&&v.instancia===ctx.instancia&&v.shop===ctx.shop&&v.unit===ctx.unit&&v.remetente===e.remetente&&uuid(v.cliente)&&token(v.accessToken)&&Number.isSafeInteger(v.expiraEm)&&v.expiraEm>t&&typeof v.versao==='string'&&v.versao.length>0&&v.versao.length<=100;
-  async function verificar(envelope,assinatura){
+  async function processar(envelope,assinatura,consultar){
     if(!validEvent(envelope)||typeof assinatura!=='string'||!/^[0-9a-f]{64}$/.test(assinatura))return deny('evento_recusado');
     const e=Object.freeze({...envelope}),ctx=mapa.get(e.instancia), t=agora();
     if(!ctx||!Number.isSafeInteger(t)||e.emitidoEm>t||t-e.emitidoEm>=janelaMs||!timingSafeEqual(mac(ctx.chave,e),Buffer.from(assinatura,'hex')))return deny('evento_recusado');
@@ -45,8 +45,28 @@ export function criarVerificadorIdentidade({ambiente,instancias,buscarVinculo,rp
       const atual=await buscarVinculo(consulta), fim=agora();
       if(!Number.isSafeInteger(fim)||fim<t||fim-e.emitidoEm>=janelaMs||!bindingOk(atual,ctx,e,fim)||!fieldsBinding.every(k=>atual[k]===b[k]))return deny('identidade_nao_verificada');
       // Somente status; o portal, token, telefone e IDs não são enviados ao modelo.
+      if(consultar)return projetarAgenda(portal,ctx.unit,fim);
       return deny('identidade_verificada');
     }catch{return deny('identidade_nao_verificada');}
   }
-  return Object.freeze({verificar});
+  return Object.freeze({verificar:(e,a)=>processar(e,a,false),consultarAgenda:(e,a)=>processar(e,a,true)});
+}
+
+// Projeção mínima para leitura: somente próximos horários confirmados da unidade.
+// Nunca entrega IDs, cadastro, token, histórico ou dados financeiros ao modelo.
+function projetarAgenda(portal,unit,agora){
+  if(!Array.isArray(portal.appointments))return deny('agenda_indisponivel');
+  const lista=[];
+  const texto=x=>typeof x==='string'&&x.trim().length>0&&x.length<=200&&!/[\x00-\x1f\x7f]/.test(x);
+  const instante=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(x)?Date.parse(x):NaN;
+  for(const a of portal.appointments){
+    if(!obj(a)||a.status!=='confirmed'||a.unit?.slug!==unit)continue;
+    const inicio=instante(a.starts_at),fim=instante(a.ends_at);
+    if(!Number.isFinite(inicio)||!Number.isFinite(fim)||fim<=inicio)return deny('agenda_indisponivel');
+    if(inicio<agora)continue;
+    if(!texto(a.service?.name)||!texto(a.professional?.name))return deny('agenda_indisponivel');
+    lista.push({inicio:new Date(inicio).toISOString(),fim:new Date(fim).toISOString(),servico:a.service.name,profissional:a.professional.name});
+  }
+  lista.sort((a,b)=>a.inicio.localeCompare(b.inicio));
+  return {codigo:'agenda_pessoal',horarios:lista.slice(0,10),mais:lista.length>10};
 }
