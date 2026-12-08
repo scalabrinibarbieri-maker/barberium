@@ -39,6 +39,10 @@
 - [Etapa 9C — Organização e documentação](ETAPA-9C-organizacao.md)
 - [Etapa 9D — Auditoria de estabilização](ETAPA-9D-auditoria-final.md)
 
+## Recepcionista virtual
+
+- [Etapa 10A — Arquitetura e requisitos de segurança](ETAPA-10A-recepcionista-arquitetura.md)
+
 ## Histórico e reversões
 
 Os checkpoints, estados de produto e SQL de rollback permanecem em seus caminhos originais. São registros de versões específicas, não instruções para aplicar diretamente em produção. Consulte o documento da etapa e siga o fluxo de teste antes de qualquer mudança.
