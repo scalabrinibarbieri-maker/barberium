@@ -1,0 +1,14 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { criarTransporteStaging } from '../../recepcionista/transporte-staging.mjs';
+const cat={p_barbershop_slug:'barbearia-aurora',p_unit_slug:'centro'};
+const slots={...cat,p_professional_id:'acceeafe-6a81-4924-8938-7141c43346a7',p_service_id:'5d7821b6-6ddf-4ccc-908a-8a004f4b2ff3',p_addon_service_ids:[],p_date:'2026-12-09'};
+function mock(res={ok:true,json:async()=>({ok:true})}){const calls=[];const rpc=criarTransporteStaging({ambiente:'teste',fetchImpl:async(...a)=>{calls.push(a);return res;}});return {calls,rpc};}
+test('catálogo usa somente URL staging, chave publicável, sem bearer, sem redirecionamento',async()=>{const {calls,rpc}=mock();assert.deepEqual(await rpc('barberium_get_catalog',cat),{ok:true});const [url,opt]=calls[0];assert.equal(url,'https://neiountvnbhxmbenovmm.supabase.co/rest/v1/rpc/barberium_get_catalog');assert.equal(opt.method,'POST');assert.match(opt.headers.apikey,/^sb_publishable_/);assert.equal(opt.headers.Authorization,undefined);assert.equal(opt.redirect,'error');assert.ok(opt.signal instanceof AbortSignal);assert.deepEqual(JSON.parse(opt.body),cat);});
+test('horários usa contrato da RPC existente',async()=>{const {calls,rpc}=mock();await rpc('barberium_get_available_slots',slots);assert.deepEqual(JSON.parse(calls[0][1].body),slots);});
+test('produção não habilitada',()=>assert.throws(()=>criarTransporteStaging({ambiente:'producao'})));
+for(const nome of ['barberium_create_appointment','barberium_cancel_appointment','barberium_reschedule_appointment','barberium_get_customer_portal','__proto__','https://example.com'])test('recusa '+nome,async()=>{const {calls,rpc}=mock();await assert.rejects(rpc(nome,cat));assert.equal(calls.length,0);});
+for(const p of [{...cat,p_access_token:'teste'},{...cat,p_unit_slug:'outra'},{...cat,p_barbershop_slug:'outra'}, {...cat,p_barbershop_slug:'https://example.com'}])test('recusa parâmetros '+JSON.stringify(p),async()=>{const {calls,rpc}=mock();await assert.rejects(rpc('barberium_get_catalog',p));assert.equal(calls.length,0);});
+test('recusa data inválida e adicionais duplicados',async()=>{const {calls,rpc}=mock();await assert.rejects(rpc('barberium_get_available_slots',{...slots,p_date:'2026-02-30'}));await assert.rejects(rpc('barberium_get_available_slots',{...slots,p_addon_service_ids:[slots.p_service_id,slots.p_service_id]}));assert.equal(calls.length,0);});
+test('erro HTTP não expõe resposta',async()=>{const {rpc}=mock({ok:false,json:async()=>{throw Error('não ler');}});await assert.rejects(rpc('barberium_get_catalog',cat),{message:'consulta staging indisponível'});});
+test('falha de rede não expõe detalhes',async()=>{const rpc=criarTransporteStaging({ambiente:'teste',fetchImpl:async()=>{throw Error('detalhe privado');}});await assert.rejects(rpc('barberium_get_catalog',cat),{message:'consulta staging indisponível'});});

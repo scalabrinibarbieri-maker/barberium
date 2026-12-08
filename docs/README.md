@@ -45,6 +45,7 @@
 - [Etapa 10B — Núcleo isolado de atendimento](ETAPA-10B-recepcionista-simulador.md)
 - [Etapa 10C1 — Gateway restrito de consulta](ETAPA-10C1-recepcionista-consulta.md)
 - [Etapa 10C2 — Contrato simulado de identidade](ETAPA-10C2-recepcionista-identidade.md)
+- [Etapa 10C3 — Transporte real de consulta em staging](ETAPA-10C3-recepcionista-staging.md)
 
 ## Histórico e reversões
 
