@@ -200,13 +200,15 @@ test('celular com o service worker de antes da etapa 4 passa para o novo e apaga
   await page.evaluate(() => navigator.serviceWorker.register('./sw.js?v=12.4', { updateViaCache: 'none' }));
   await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration('/'))?.active);
   await expect.poll(() => caches(page)).toEqual(['scalabrini-client-v12-48']);
+  // Um cache alheio no mesmo domínio não deve ser removido.
+  await page.evaluate(() => self.caches.open('outro-app').then(() => {}));
 
   site.swAntigo = false; // publica a etapa 4
   site.pasta = builds.b;
   await page.goto(base + '/');
   // O Chrome pode manter o antigo ativo enquanto a página ainda carrega; ele troca assim que o
   // antigo fica sem trabalho. Enquanto isso, o antigo já busca páginas e scripts da internet.
-  await expect.poll(() => caches(page), { timeout: 60_000 }).toEqual(['barberium-bbbbbbb']);
+  await expect.poll(() => caches(page), { timeout: 60_000 }).toEqual(['barberium-bbbbbbb', 'outro-app']);
   await expect.poll(async () => (await registros(page)).map((r) => r.script)).toEqual([`${base}/sw.js`]);
   // A Área da Equipe registra o mesmo service worker: continua um só.
   await page.goto(base + '/equipe/');

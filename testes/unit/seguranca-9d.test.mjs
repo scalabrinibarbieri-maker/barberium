@@ -48,7 +48,7 @@ function worker(){
   const handlers={}, gravados=[], apagados=[], rede=[];
   const cache={put:async(p)=>gravados.push(p.url)};
   const ctx={URL,Request,Response,fetch:async(p,i)=>{rede.push({url:p.url,cache:i?.cache});return {ok:true,type:'basic',headers:new Headers({'content-type':'text/html'}),clone(){return this;}};},
-    caches:{open:async()=>cache,match:async()=>undefined,keys:async()=>['barberium-antigo','barberium-__VERSAO__','outro-app'],delete:async(n)=>apagados.push(n)},
+    caches:{open:async()=>cache,match:async()=>undefined,keys:async()=>['barberium-antigo','barberium-__VERSAO__','scalabrini-client-v12-48','scalabrini-client-v12-2','outro-app','scalabrini-client-v12-48-outro'],delete:async(n)=>apagados.push(n)},
     self:{location:{origin:'https://site.test'},registration:{scope:'https://site.test/'},clients:{claim:async()=>{}},addEventListener:(n,f)=>handlers[n]=f,skipWaiting(){}}};
   vm.runInNewContext(sw,ctx);return {handlers,gravados,apagados,rede};
 }
@@ -60,5 +60,5 @@ test('página normal continua sendo guardada',async()=>{
   const w=worker();let p;w.handlers.fetch({request:{url:'https://site.test/',method:'GET',mode:'navigate'},respondWith:v=>p=v});await p;await Promise.resolve();assert.deepEqual(w.gravados,['https://site.test/']);
 });
 test('ativação remove cache antigo do Barberium, não os de outros apps',async()=>{
-  const w=worker();let p;w.handlers.activate({waitUntil:v=>p=v});await p;assert.deepEqual(w.apagados,['barberium-antigo']);
+  const w=worker();let p;w.handlers.activate({waitUntil:v=>p=v});await p;assert.deepEqual(w.apagados,['barberium-antigo','scalabrini-client-v12-48','scalabrini-client-v12-2']);
 });

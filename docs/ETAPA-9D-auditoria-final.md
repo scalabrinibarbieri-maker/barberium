@@ -6,7 +6,7 @@ Data: 07/12/2026. Base: `b29e3e3df17df3689224e53d1b0db8776c39ad18` (ZIP GitHub r
 
 - `shared/api.js`: um 401 de uma conta antiga podia ser repetido com o token de outra conta; refresh em andamento podia sobrescrever uma sessão nova ou ressuscitar a antiga após logout. Confere identidade (`user.id`, ou mesmo token quando não há id), sessão corrente antes de salvar e antes de repetir a requisição; mantém renovação única concorrente. Sessões sem identidade não comprovada não reaproveitam um token diferente recebido de outra aba. Não muda a chave de armazenamento.
 - `sw.js`: navegação com `?acesso=` ou `?convite=` era cacheável. Agora usa rede sem Cache Storage e sem fallback offline para esses links, pois já dependem de rede para validar o código. A próxima ativação elimina os caches antigos do Barberium. Isso não apaga histórico, logs do servidor nem caches de navegadores ainda não atualizados.
-- `sw.js`: ativação apagava caches alheios no mesmo domínio. Agora limita a exclusão ao prefixo `barberium-`.
+- `sw.js`: ativação apagava caches alheios no mesmo domínio. Agora limita a exclusão ao prefixo `barberium-` e aos nomes históricos numerados `scalabrini-client-vN-N` (correção 9D2).
 
 ## Validação executada
 
@@ -28,3 +28,9 @@ Data: 07/12/2026. Base: `b29e3e3df17df3689224e53d1b0db8776c39ad18` (ZIP GitHub r
 ## Instalação e reversão
 
 Enviar `pacote-etapa9d.zip` na raiz da main. Aguardar Aplicar pacote e Publicar no teste; verificar login, logout, dois usuários/abas, convite e acesso de cliente. Publicar em produção apenas depois de validar a mesma versão no teste. Se precisar reverter, restaurar `shared/api.js`, `sw.js`, `testes/e2e/sessao.spec.js` e `docs/README.md` do commit base e remover `testes/unit/seguranca-9d.test.mjs` e este documento. Não reverter migrations: nenhuma foi alterada. A reversão reintroduz as falhas descritas; preferir corrigir eventual regressão.
+
+## Correção 9D2 (07/12/2026)
+
+O staging da 9D registrou 468 conferências SQL aprovadas e 45/47 testes Playwright aprovados; a migração do service worker antigo falhou duas vezes porque `scalabrini-client-v12-48` permaneceu no cache. O último teste não executou. A correção inclui a família histórica numerada, preserva caches alheios e mantém as correções de sessão e links. O teste unitário e o cenário Playwright foram reforçados para conferir exclusão histórica e preservação de cache alheio. Publicar somente após a suíte completa passar.
+
+Validação local da 9D2: 9/9 testes unitários aprovados; sintaxe do service worker e teste Playwright aprovada; montagem de teste e produção aprovada. A execução local no Chromium foi bloqueada por política do ambiente (ERR_BLOCKED_BY_ADMINISTRATOR em localhost); a suíte Playwright completa deve rodar no GitHub.

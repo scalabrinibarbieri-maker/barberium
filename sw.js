@@ -55,7 +55,8 @@ self.addEventListener('install',event=>{
   self.skipWaiting();
 });
 self.addEventListener('activate',event=>{
-  event.waitUntil(caches.keys().then(nomes=>Promise.all(nomes.filter(n=>n.startsWith('barberium-')&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));
+  // Inclui os caches históricos numerados da Scalabrini, usados antes da etapa 4.
+  event.waitUntil(caches.keys().then(nomes=>Promise.all(nomes.filter(n=>n!==CACHE&&(n.startsWith('barberium-')||/^scalabrini-client-v\d+(?:-\d+)*$/.test(n))).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));
 });
 self.addEventListener('fetch',event=>{
   const pedido=event.request;
