@@ -42,6 +42,7 @@
 ## Recepcionista virtual
 
 - [Etapa 10A — Arquitetura e requisitos de segurança](ETAPA-10A-recepcionista-arquitetura.md)
+- [Etapa 10B — Núcleo isolado de atendimento](ETAPA-10B-recepcionista-simulador.md)
 
 ## Histórico e reversões
 
