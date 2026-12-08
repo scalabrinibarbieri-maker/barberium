@@ -32,6 +32,11 @@ function montar(versao) {
 // existe devolve a página inicial com status 200 (o modo SPA que o Cloudflare usa no site).
 function servir(req, res) {
   const caminho = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  // Página neutra: evita que app.js registre /sw.js enquanto o teste instala o worker histórico.
+  if (caminho === '/__teste_sw_antigo.html') {
+    res.writeHead(200, { 'Content-Type': TIPOS['.html'], 'Cache-Control': 'no-store' });
+    return res.end('<!doctype html><title>Instalação controlada do worker antigo</title>');
+  }
   if (caminho === '/sw.js' && site.swAntigo) {
     res.writeHead(200, { 'Content-Type': TIPOS['.js'], 'Cache-Control': 'no-cache' });
     return res.end(readFileSync(SW_ANTIGO));
@@ -196,12 +201,21 @@ test('se a recarga não trouxer a versão nova, não fica recarregando sem parar
 
 test('celular com o service worker de antes da etapa 4 passa para o novo e apaga o cache velho', async ({ page }) => {
   site.swAntigo = true;
-  await page.goto(base + '/');
+  await page.goto(base + '/__teste_sw_antigo.html');
   await page.evaluate(() => navigator.serviceWorker.register('./sw.js?v=12.4', { updateViaCache: 'none' }));
-  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration('/'))?.active);
+  // active pode ainda estar em activating. O worker histórico apaga TODOS os outros
+  // caches na ativação; só crie o cache alheio depois que ele tiver terminado.
+  await page.waitForFunction(async () => {
+    const reg = await navigator.serviceWorker.getRegistration('/');
+    return reg?.active?.state === 'activated' &&
+      new URL(reg.active.scriptURL).search === '?v=12.4' &&
+      navigator.serviceWorker.controller?.scriptURL === reg.active.scriptURL &&
+      !reg.installing && !reg.waiting;
+  });
   await expect.poll(() => caches(page)).toEqual(['scalabrini-client-v12-48']);
-  // Um cache alheio no mesmo domínio não deve ser removido.
+  // Um cache alheio no mesmo domínio não deve ser removido pelo worker NOVO.
   await page.evaluate(() => self.caches.open('outro-app').then(() => {}));
+  expect(await caches(page)).toEqual(['outro-app', 'scalabrini-client-v12-48']);
 
   site.swAntigo = false; // publica a etapa 4
   site.pasta = builds.b;
