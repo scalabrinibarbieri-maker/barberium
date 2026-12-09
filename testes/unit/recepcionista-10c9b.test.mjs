@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {montarTransacaoLab,interpretarResultadoLab,executarTransacaoLab} from '../../recepcionista/transacao-agenda-lab.mjs';
+const id='01234567-89ab-cdef-0123-456789abcdef', outro='12345678-9abc-def0-1234-56789abcdef0';
+const marca='/tmp/barberium-pg.Ab123';
+const base={vinculo:id,confirmacao:outro,token:'ab'.repeat(32),acao:{tipo:'cancelar',agendamento:id}};
+const horario={profissional:id,servico:outro,adicionais:[],data:'2027-01-02',hora:'09:30'};
+test('transação usa confirmação registrada e função fixa, sem token literal',()=>{const sql=montarTransacaoLab(base,marca);assert.match(sql,/^BEGIN;/);assert.match(sql,/rec_lab_10c9\.rec_lab_executar/);assert.match(sql,/COMMIT;$/);assert.ok(!sql.includes(base.token));assert.match(sql,/staging_meta\.ambiente/);});
+test('agendar e reagendar têm contrato estrito',()=>{for(const acao of [{tipo:'agendar',...horario},{tipo:'reagendar',...horario,agendamento:id}])assert.doesNotThrow(()=>montarTransacaoLab({...base,acao},marca));});
+test('recusa parâmetros extras, token incorreto e identificador malicioso',()=>{for(const p of [{...base,shop:'outra'},{...base,token:"'; drop table x;--"},{...base,vinculo:"x');--"},{...base,acao:{...base.acao,sql:'select 1'}}])assert.throws(()=>montarTransacaoLab(p,marca),/recusada/);});
+test('recusa datas, horas e adicionais inválidos',()=>{for(const h of [{data:'2027-02-30'},{hora:'24:00'},{adicionais:[id,id]}])assert.throws(()=>montarTransacaoLab({...base,acao:{tipo:'agendar',...horario,...h}},marca));});
+test('recusa marcador de outro cluster',()=>{for(const m of ['/var/lib/postgresql','/tmp/barberium-pg.a;--','/tmp/barberium-pg.a/other'])assert.throws(()=>montarTransacaoLab(base,m));});
+test('recusa ambiente real ou endereço diferente',()=>{assert.deepEqual(executarTransacaoLab(base,{ambiente:'producao',url:'postgresql://postgres@127.0.0.1:55432/postgres'}),{codigo:'operacao_recusada'});assert.deepEqual(executarTransacaoLab(base,{ambiente:'teste',url:'postgresql://outro/postgres'}),{codigo:'operacao_recusada'});});
+test('confirma apenas resposta exata sem credenciais',()=>{const v={codigo:'confirmada',agendamento:id};assert.deepEqual(interpretarResultadoLab({status:0,stdout:JSON.stringify(v)}),v);assert.deepEqual(interpretarResultadoLab({status:0,stdout:JSON.stringify({...v,token:'segredo'})}),{codigo:'indeterminada'});});
+test('falha, timeout, resposta ambígua ou resultado desconhecido não autorizam repetição',()=>{for(const r of [null,{status:1,stderr:base.token},{status:0,error:Error('timeout')},{status:0,stdout:'garbage'},{status:0,stdout:'{"codigo":"recusada"}'}])assert.deepEqual(interpretarResultadoLab(r),{codigo:'indeterminada'});});

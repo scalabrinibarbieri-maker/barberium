@@ -213,6 +213,54 @@ select dados from {SCHEMA}.fixture;
             exigir(consulta(f"select status='confirmed' from public.appointments where id={literal(ap)};") == 't', 'cancelamento bloqueado não altera agenda')
             exigir(consulta(f"select resultado is null from {SCHEMA}.rec_lab_confirmacoes where id={literal(req2)};") == 't', 'cancelamento bloqueado não consome confirmação')
         print('10C9A: ensaio multissessão concluído.', flush=True)
+        # 10C9B: mesma transação real, agora chamada por um processo Node.
+        # Usa a autorização de fixture; não é uma restauração de vínculo real.
+        def via_node(req_id, operacao, credencial=token):
+            entrada = json.dumps(dict(vinculo=v, confirmacao=req_id, token=credencial, acao=operacao))
+            r = subprocess.run(['node', str(PASTA / 'recepcionista_transporte_lab.mjs')],
+                               input=entrada, text=True, capture_output=True,
+                               env=ENV, timeout=45)
+            if r.returncode:
+                raise RuntimeError('transporte Node de laboratório falhou')
+            try:
+                return json.loads(r.stdout)
+            except (ValueError, TypeError):
+                raise RuntimeError('resposta Node inválida') from None
+
+        # A revogação permanece ativa na primeira tentativa.
+        exigir(via_node(req2, cancelar) == {'codigo':'indeterminada'}, '10C9B: transporte não confirma escrita revogada')
+        exigir(consulta(f"select status='confirmed' from public.appointments where id={literal(ap)};") == 't', '10C9B: agenda preservada após recusa')
+        # Novo vínculo/versão emitido pelo fixture confiável para os demais casos.
+        consulta(f"update {SCHEMA}.rec_lab_vinculos set revogado=false, versao=gen_random_uuid(), expira=clock_timestamp()+interval '1 hour' where id={literal(v)};")
+        # O horário do fixture 10C9A retorna HH:MM:SS; o contrato Node usa HH:MM.
+        dia2 = consulta('begin;\n' + harness + '\nselect pg_temp.dia_util(16);\nrollback;').splitlines()[-1]
+        hora2 = consulta('begin;\n' + harness + f"\nselect pg_temp.primeiro_horario('scalabrini-barbieri','braganca-paulista',{literal(acao['profissional'])},{literal(acao['servico'])},{literal(dia2)});\nrollback;").splitlines()[-1]
+        exigir(bool(re.fullmatch(r'\d{2}:\d{2}:00', hora2)), '10C9B: horário fictício de reagendamento disponível')
+        mudar = {**acao, 'tipo':'reagendar', 'agendamento':ap, 'data':dia2, 'hora':hora2[:5]}
+        def confirmar_node(operacao):
+            return consulta(f"select {SCHEMA}.rec_lab_confirmar({literal(v)},{literal(json.dumps(operacao))}::jsonb);")
+        req3 = confirmar_node(mudar)
+        exigir(via_node(req3, mudar, '00'*32)=={'codigo':'indeterminada'}, '10C9B: token incorreto não confirma escrita')
+        exigir(via_node(req3, mudar)=={'codigo':'confirmada','agendamento':ap}, '10C9B: reagendamento real pelo transporte Node')
+        exigir(via_node(req3, mudar)=={'codigo':'confirmada','agendamento':ap}, '10C9B: repetição exata recupera o resultado')
+        exigir(consulta(f"select (starts_at at time zone 'America/Sao_Paulo')::date={literal(dia2)}::date from public.appointments where id={literal(ap)};")=='t', '10C9B: data alterada no banco')
+        req4 = confirmar_node(cancelar)
+        exigir(via_node(req4,cancelar)=={'codigo':'confirmada','agendamento':ap}, '10C9B: cancelamento real pelo transporte Node')
+        exigir(consulta(f"select status='cancelled' from public.appointments where id={literal(ap)};")=='t', '10C9B: cancelamento persistido')
+        # Um agendamento novo usa um dia distinto, sem depender da política de reutilização.
+        dia3 = consulta('begin;\n' + harness + '\nselect pg_temp.dia_util(20);\nrollback;').splitlines()[-1]
+        hora3 = consulta('begin;\n' + harness + f"\nselect pg_temp.primeiro_horario('scalabrini-barbieri','braganca-paulista',{literal(acao['profissional'])},{literal(acao['servico'])},{literal(dia3)});\nrollback;").splitlines()[-1]
+        exigir(bool(re.fullmatch(r'\d{2}:\d{2}:00', hora3)), '10C9B: horário fictício de agendamento disponível')
+        novo = {**acao, 'data':dia3, 'hora':hora3[:5]}
+        req5 = confirmar_node(novo)
+        resultado = via_node(req5,novo)
+        exigir(resultado.get('codigo')=='confirmada' and resultado.get('agendamento')!=ap, '10C9B: agendamento real pelo transporte Node')
+        exigir(via_node(req5,novo)==resultado, '10C9B: agendamento repetido devolve o mesmo ID')
+        exigir(consulta(f"select count(*) from public.appointments where customer_id={literal(cliente)} and id={literal(resultado['agendamento'])} and status='confirmed';")=='1', '10C9B: novo agendamento confirmado no banco')
+        req6 = confirmar_node(novo)
+        exigir(via_node(req6,novo)=={'codigo':'indeterminada'}, '10C9B: segunda confirmação para horário ocupado não é confirmada')
+        exigir(consulta(f"select resultado is null from {SCHEMA}.rec_lab_confirmacoes where id={literal(req6)};")=='t', '10C9B: diário não confirma conflito de horário')
+        print('10C9B: ponte Node/PostgreSQL concluída.', flush=True)
     finally:
         for sessao in sessoes:
             sessao.fechar()
