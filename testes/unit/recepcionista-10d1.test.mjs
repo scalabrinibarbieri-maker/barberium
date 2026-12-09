@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {EventEmitter} from 'node:events';
+import {criarCanalWhatsAppLab as canal} from '../../recepcionista/whatsapp-canal-lab.mjs';
+import {criarVerificadorIdentidade} from '../../recepcionista/identidade.mjs';
+const agora=1800000000000, tel='+5511999999999', jid='5511999999999@s.whatsapp.net';
+const cliente='11111111-1111-4111-8111-111111111111';
+const chave=Buffer.alloc(32,7);
+function fixture(extra={}){const ev=new EventEmitter(),eventos=[],qr=[];let t=agora;const c=canal({ambiente:'teste',instancia:'sim-a',chave,socket:{ev},permitidos:[tel],mostrarQr:q=>qr.push(q),receber:e=>eventos.push(e),agora:()=>t,...extra});return {ev,eventos,qr,c,tempo:v=>{t=v;},abrir:()=>ev.emit('connection.update',{connection:'open'}),msg:(m=mensagem(),type='notify')=>ev.emit('messages.upsert',{type,messages:[m]})};}
+function mensagem(extra={}){return {key:{id:'msg-1',remoteJid:jid,fromMe:false},messageTimestamp:agora/1000,message:{conversation:'Olá'},...extra};}
+test('QR é entregue somente ao callback privado; estado não contém segredo',()=>{const f=fixture();f.ev.emit('connection.update',{qr:'segredo-qr'});assert.deepEqual(f.qr,['segredo-qr']);assert.equal(f.c.estado().estado,'pareamento');assert.ok(!JSON.stringify(f.c.estado()).includes('segredo-qr'));f.abrir();f.ev.emit('connection.update',{qr:'novo'});assert.equal(f.qr.length,1);});
+test('normaliza mensagem de teste após conexão',async()=>{const f=fixture();f.abrir();f.msg();await f.c.drenar();assert.deepEqual(f.eventos[0].envelope,{instancia:'sim-a',id:'msg-1',remetente:tel,tipo:'individual',proprio:false,emitidoEm:agora});assert.equal(f.eventos[0].texto,'Olá');assert.match(f.eventos[0].assinatura,/^[a-f0-9]{64}$/);});
+test('envelope compatível com verificador existente',async()=>{let r;const v=criarVerificadorIdentidade({ambiente:'teste',instancias:[{instancia:'sim-a',shop:'a',unit:'centro',chave}],buscarVinculo:async()=>({instancia:'sim-a',shop:'a',unit:'centro',remetente:tel,cliente,accessToken:'token-ficticio-123456789',expiraEm:agora+10000,versao:'v1'}),rpc:async()=>({customer:{id:cliente,phone_e164:tel}}),agora:()=>agora});const f=fixture({receber:async e=>{r=await v.verificar(e.envelope,e.assinatura);}});f.abrir();f.msg();await f.c.drenar();assert.equal(r.codigo,'identidade_verificada');});
+test('ignora antes de abrir e histórico',async()=>{const f=fixture();f.msg();f.abrir();f.msg(mensagem(),'append');await f.c.drenar();assert.equal(f.eventos.length,0);});
+for(const [nome,key] of Object.entries({'grupo':{remoteJid:'123@g.us'},'própria':{fromMe:true},'origem ausente':{fromMe:undefined},'LID':{remoteJid:'123@lid'},'número fora da lista':{remoteJid:'5511888888888@s.whatsapp.net'},'remetente alternativo incompatível':{remoteJidAlt:'123@lid'},'participante de grupo':{participant:jid}}))test('rejeita '+nome,async()=>{const f=fixture();f.abrir();const m=mensagem();f.msg({...m,key:{...m.key,...key}});await f.c.drenar();assert.equal(f.eventos.length,0);});
+test('rejeita eventos antigos e futuros',async()=>{const f=fixture();f.abrir();f.msg(mensagem({messageTimestamp:agora/1000-120}));f.msg(mensagem({messageTimestamp:agora/1000+1}));await f.c.drenar();assert.equal(f.eventos.length,0);});
+test('rejeita áudio, edição e texto excessivo',async()=>{const f=fixture();f.abrir();for(const message of [{audioMessage:{}},{protocolMessage:{}},{conversation:'x'.repeat(4097)}])f.msg(mensagem({message}));await f.c.drenar();assert.equal(f.eventos.length,0);});
+test('deduplica mensagens na mesma instância',async()=>{const f=fixture();f.abrir();f.msg();f.msg();await f.c.drenar();assert.equal(f.eventos.length,1);});
+test('limite de fila e eventos',async()=>{const f=fixture({limite:1});f.abrir();f.msg();const m=mensagem();f.msg({...m,key:{...m.key,id:'msg-2'}});await f.c.drenar();assert.equal(f.eventos.length,1);});
+test('desconexão bloqueia mensagens pendentes e futuras',async()=>{const f=fixture();f.abrir();f.msg();f.ev.emit('connection.update',{connection:'close'});f.msg();await f.c.drenar();assert.equal(f.eventos.length,0);assert.equal(f.c.estado().estado,'encerrado');assert.equal(f.ev.listenerCount('messages.upsert'),0);});
+test('falha do callback encerra o canal sem expor erro',async()=>{const f=fixture({receber:()=>{throw Error('segredo');}});f.abrir();f.msg();await f.c.drenar();assert.deepEqual(f.c.estado(),{estado:'encerrado',falhas:1,pendentes:0});});
+test('expiração antes do processamento',async()=>{const f=fixture();f.abrir();f.msg();f.tempo(agora+120000);await f.c.drenar();assert.equal(f.eventos.length,0);});
+test('não aceita ambiente de produção',()=>{assert.throws(()=>fixture({ambiente:'producao'}));});
