@@ -18,7 +18,9 @@ done
 [ -n "$URL" ] || { echo "faltou --url" >&2; exit 64; }
 PASTA="$(cd "$(dirname "$0")" && pwd)"
 PSQL="${PSQL:-psql}"
+TODOS=0
 if [ ${#ARQS[@]} -eq 0 ]; then
+  TODOS=1
   for f in "$PASTA"/[0-9]*.sql; do ARQS+=("$f"); done
 fi
 
@@ -69,4 +71,13 @@ done
 echo
 echo "RESULTADO: $total conferências, $falhas falha(s), $conhecidos defeito(s) conhecido(s) registrado(s), $erros_arquivo arquivo(s) interrompido(s)."
 { echo; echo "**$total conferências, $falhas falha(s), $conhecidos defeito(s) conhecido(s), $erros_arquivo arquivo(s) interrompido(s).**"; } >> "$RESUMO"
-[ "$falhas" = 0 ] && [ "$erros_arquivo" = 0 ]
+if [ "$falhas" != 0 ] || [ "$erros_arquivo" != 0 ]; then exit 1; fi
+# 10C9A: ensaio multissessão separado; somente no cluster reconstruído e descartável.
+if [ "$TODOS" = 1 ]; then
+  echo "== Recepcionista: concorrência (10C9A)"
+  if ! PSQL="$PSQL" python3 "$PASTA/recepcionista_concorrencia_lab.py" --url "$URL"; then
+    echo "- ✗ **10C9A**: ensaio multissessão falhou" >> "$RESUMO"
+    exit 1
+  fi
+  echo "- ✓ **10C9A**: ensaio multissessão aprovado" >> "$RESUMO"
+fi
